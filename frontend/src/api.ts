@@ -37,6 +37,12 @@ export type Result = Origin & {
   families: string[];
   failed_fix_warnings: string[];
   warnings: string[];
+  unverified_hypotheses?: {
+    hypothesis: string;
+    log_line: string;
+    check: string;
+    model: string;
+  }[];
   evidence: Incident[];
 };
 export const tierLabel: Record<Result["evidence_tier"], string> = {

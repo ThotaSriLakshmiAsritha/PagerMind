@@ -169,6 +169,23 @@ export function Report({
               escalation required
             </p>
           )}
+          {(result.unverified_hypotheses ?? []).length > 0 && (
+            <div className="unverified" aria-label="Unverified hypotheses">
+              <b>UNVERIFIED: no past incident</b>
+              <small>
+                Model guesses for a human to check. Escalation stays on.
+              </small>
+              {result.unverified_hypotheses!.map((g) => (
+                <div key={g.hypothesis}>
+                  <span>{g.hypothesis}</span>
+                  <small>
+                    Cites <code>{g.log_line}</code> · check: {g.check} ·{" "}
+                    {g.model}
+                  </small>
+                </div>
+              ))}
+            </div>
+          )}
           <h4>Ranked hypotheses</h4>
           {!result.hypotheses.length && (
             <p>Insufficient evidence for a diagnosis.</p>

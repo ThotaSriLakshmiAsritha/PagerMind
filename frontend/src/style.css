@@ -1296,3 +1296,16 @@ form small {
 .failedFix {
   color: #991b1b;
 }
+
+.unverified {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px dashed #94a3b8;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.unverified > div {
+  display: grid;
+  gap: 2px;
+}

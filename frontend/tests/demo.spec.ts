@@ -222,3 +222,26 @@ test("a reworded alert still cites the past incident", async ({ page }) => {
   await page.getByRole("button", { name: "Run comparison" }).click();
   await expect(page.locator("article").last().locator(".bestMatch")).toContainText("INC-081");
 });
+
+test("unverified guesses render separately and keep escalation", async ({ page }) => {
+  await page.route("**/api/analyze", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.memory.unverified_hypotheses = [
+      {
+        hypothesis: "Internal DNS record missing",
+        log_line: "trace missing",
+        check: "Request a fresh trace and service metrics.",
+        model: "openai/gpt-oss-120b",
+      },
+    ];
+    await route.fulfill({ json: data });
+  });
+  await page.goto("/");
+  await page.locator("#preset").selectOption({ label: "Checkout rate anomaly" });
+  await page.getByRole("button", { name: "Run comparison" }).click();
+  const box = page.getByLabel("Unverified hypotheses");
+  await expect(box).toContainText("UNVERIFIED: no past incident");
+  await expect(box).toContainText("Internal DNS record missing");
+  await expect(page.locator("article").last()).toContainText("human escalation required");
+});

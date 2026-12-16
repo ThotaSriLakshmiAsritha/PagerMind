@@ -139,16 +139,19 @@ def test_rule_escalations_skip_generation(rig):
             response["memory"]["escalation"]
             and response["baseline"]["engine"] == "safety"
         )
-    assert not requests
+    # Escalations never get a ranking call; novel ones may only get a guess call.
+    from backend.app.groq_adapter import GUESS_PROMPT
+
+    assert all(r["messages"][0]["content"] == GUESS_PROMPT for r in requests)
+    requests.clear()
     memory.recall.return_value = []
-    assert (
-        client.post("/api/analyze", json=alert).json()["memory"]["engine"] == "safety"
-    )
+    result = client.post("/api/analyze", json=alert).json()["memory"]
+    assert result["engine"] == "safety" and result["escalation"]
     memory.recall.side_effect = MemoryErrorResponse("Offline")
     result = client.post("/api/analyze", json=alert).json()
     assert result["baseline"]["engine"] == "groq" and result["memory"] is None
-    # The identical baseline request is served from the zero-temperature cache.
-    assert len(requests) == 1
+    # Only guess calls so far; the identical baseline ranking comes from the cache.
+    assert sum(r["messages"][0]["content"] != GUESS_PROMPT for r in requests) == 1
 
 
 def test_failed_provider_pauses_evaluation(rig):

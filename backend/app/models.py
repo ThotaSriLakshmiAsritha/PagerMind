@@ -50,6 +50,13 @@ class Incident(Alert):
     similarity: float | None = None
 
 
+class UnverifiedHypothesis(BaseModel):
+    hypothesis: str
+    log_line: str
+    check: str
+    model: str
+
+
 class Result(BaseModel):
     mode: Literal["baseline", "hindsight"]
     engine: Literal["groq", "fallback", "safety"] = "safety"
@@ -68,6 +75,8 @@ class Result(BaseModel):
     families: list[str] = []
     failed_fix_warnings: list[str] = []
     warnings: list[str] = []
+    # Groq guesses for alerts with no memory evidence. Never change escalation.
+    unverified_hypotheses: list[UnverifiedHypothesis] = []
     evidence: list[Incident]
 
 
