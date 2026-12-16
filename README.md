@@ -16,7 +16,7 @@ npm ci --prefix frontend
 npm --prefix frontend run dev                       # terminal 3: http://127.0.0.1:5173
 ```
 
-If embedded Postgres fails with `sh: undefined symbol: rl_print_keybinding`, the readline bundled in `~/.pg0` is older than the system's. Rename `~/.pg0/installation/*/lib/libreadline.so.8` so the system copy is used.
+`local_memory.sh` preloads the system `libreadline` for the Hindsight process only. That avoids `sh: undefined symbol: rl_print_keybinding`, which happens when the readline bundled with embedded Postgres (`~/.pg0`) is older than the distro's. If it still happens (for example, no `ldconfig`), renaming `~/.pg0/installation/*/lib/libreadline.so.8` also works. Set `PAGERMIND_NO_READLINE_PRELOAD=1` to turn the preload off.
 
 ## Install once on Windows
 

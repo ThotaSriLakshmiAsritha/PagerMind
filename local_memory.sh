@@ -23,4 +23,13 @@ if [ ! -x ".hindsight-env/bin/hindsight-api" ]; then
   uv pip install --python .hindsight-env/bin/python "hindsight-api-slim[local-onnx,embedded-db]==1.3.2" flashrank
 fi
 
+# Embedded Postgres (pg0) puts its own lib dir on LD_LIBRARY_PATH, and its
+# bundled libreadline can be older than the distro's. /bin/sh then fails with
+# "undefined symbol: rl_print_keybinding" and initdb cannot start. Preloading
+# the system readline for this process tree only makes sh resolve correctly.
+SYS_READLINE="$( (ldconfig -p 2>/dev/null || true) | awk '/libreadline\.so\.8 / && !p {p=$NF} END {print p}')"
+if [ -n "$SYS_READLINE" ] && [ -z "${PAGERMIND_NO_READLINE_PRELOAD:-}" ]; then
+  export LD_PRELOAD="${SYS_READLINE}${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
+
 exec .hindsight-env/bin/hindsight-api --host "$HINDSIGHT_API_HOST" --port "$HINDSIGHT_API_PORT"

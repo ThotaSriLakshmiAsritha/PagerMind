@@ -17,3 +17,4 @@ dist/
 *.tsbuildinfo
 test-results/
 .ruff_cache/
+playwright-report/

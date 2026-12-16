@@ -1,3 +1,5 @@
+> **SUPERSEDED (2026-12-17).** This was written before the `demo-prep` fixes. The current design is in [ARCHITECTURE.md](ARCHITECTURE.md) and the measured results are in [EVALUATION.md](EVALUATION.md). Claims that are no longer true are struck through. In particular, the "42.9% MTTR reduction" was computed from hard-coded minutes and has been removed; there are no time-to-resolve figures anywhere now.
+
 # PagerMind — Full Project Analysis (for AI reviewers)
 
 > Purpose of this file: give another AI (or engineer) everything it needs to suggest improvements and fixes without reading the whole repo first. Facts below were verified against the code on 2026-12-17. Where something is my judgement, it is marked **[Assessment]**.
@@ -136,7 +138,7 @@ No authentication. Intended for loopback only.
 **8-case evaluation (docs/EVALUATION.md, 2026-12-16):** exact first cause on repeat alerts baseline 0/6 vs memory 6/6; evidence citation 0/6 vs 6/6; escalation correct 8/8 both. Live Groq run was "mixed" (hit 429 mid-run).
 
 **20-incident learning curve (re-run 2026-12-17):**
-- Baseline final accuracy 0.0%, memory 75.0%, "MTTR reduction" 42.9%.
+- ~~Baseline final accuracy 0.0%, memory 75.0%, "MTTR reduction" 42.9%.~~ *(fixed on demo-prep)*
 - Memory is wrong on first sight of each family (steps 1–4, 9) and correct on every repeat after.
 
 ---
@@ -144,31 +146,31 @@ No authentication. Intended for loopback only.
 ## 7. Weaknesses, bugs and risks  **[Assessment]**
 
 ### 7.1 Credibility of the results (most important for judging)
-1. **The learning curve is not measured, it is computed from constants.** `evaluate_learning_curve()` calls `diagnose()` directly against an in-memory Python list — **no Hindsight, no Groq**. MTTR values are hard-coded (32 / 24 / 10.5 / 8 minutes). The "42.9% MTTR reduction" is therefore a property of those constants, not of the system. PRD lists "real MTTR claims" as a non-goal; the UI must label this very clearly or a judge may call it misleading.
+1. ~~**The learning curve is not measured, it is computed from constants.** `evaluate_learning_curve()` calls `diagnose()` directly against an in-memory Python list — **no Hindsight, no Groq**. MTTR values are hard-coded (32 / 24 / 10.5 / 8 minutes). The "42.9% MTTR reduction" is therefore a property of those constants, not of the system. PRD lists "real MTTR claims" as a non-goal; the UI must label this very clearly or a judge may call it misleading.~~ *(fixed on demo-prep)*
 2. **Baseline can never score.** Baseline returns generic family labels ("Database connection pool saturation") while the expected answers are the specific seed labels, so baseline = 0% by construction. Docs admit this ("favors memory by design"). A fairer comparison: score at the family level too, or give the baseline a plain RAG/keyword search over the same incidents.
 3. **"Learning" is mostly keyword rules.** Three hard-coded families + an exact-string match for anything else. Hindsight's semantic recall is used, but `diagnose()` then filters by keyword overlap, so a paraphrased alert outside the three families will never match. The LLM only reorders.
 4. Small, self-similar dataset (4 seeds, 8 cases, vocabulary overlaps fixtures).
 
 ### 7.2 Correctness / logic
-5. **Family collision:** the "Webhook TLS handshake failed" scenario contains `webhook`, so it is classified into the *webhook-queue* family and gets queue checks ("consumer lag by partition") on first sight, which is wrong for a TLS cert problem.
-6. Any alert mentioning two families (e.g. a pool timeout causing 429s) always escalates with no hypotheses at all — even when memory has an exact past match.
-7. `terms()` drops all numbers except 429/503, so codes like `CERT_EXPIRED` survive but `500`, `502`, `504` vanish.
-8. Conflict = any two different `root_cause` strings, even trivial wording differences of the same cause → spurious escalation as the bank grows. Needs normalization/clustering of causes.
-9. Exact-match rule for novel incidents is brittle: different timestamps in logs (the simulator inserts `{ts}`) break the match. The learning curve hides this because it reuses identical strings.
+5. ~~**Family collision:** the "Webhook TLS handshake failed" scenario contains `webhook`, so it is classified into the *webhook-queue* family and gets queue checks ("consumer lag by partition") on first sight, which is wrong for a TLS cert problem.~~ *(fixed on demo-prep)*
+6. ~~Any alert mentioning two families (e.g. a pool timeout causing 429s) always escalates with no hypotheses at all — even when memory has an exact past match.~~ *(fixed on demo-prep)*
+7. ~~`terms()` drops all numbers except 429/503, so codes like `CERT_EXPIRED` survive but `500`, `502`, `504` vanish.~~ *(fixed on demo-prep)*
+8. ~~Conflict = any two different `root_cause` strings, even trivial wording differences of the same cause → spurious escalation as the bank grows. Needs normalization/clustering of causes.~~ *(fixed on demo-prep)*
+9. ~~Exact-match rule for novel incidents is brittle: different timestamps in logs (the simulator inserts `{ts}`) break the match. The learning curve hides this because it reuses identical strings.~~ *(fixed on demo-prep)*
 10. `uncertainty` is a two-value label, not calibrated.
 
 ### 7.3 Code quality
-11. Duplicate ID-hashing logic in `/api/resolutions` and `_incident_from_fields()`.
-12. Several `except Exception: pass` / `return None` blocks (mental model refresh, reflect, configure_bank) swallow errors silently — hard to debug in a live demo.
-13. `GET /api/memory/models` and `/api/health` do heavy work (recall / reflect / refresh) on every GET; UI polling will hammer Hindsight and possibly Groq.
-14. `reflect` runs inline inside `/api/analyze`, adding up to 15 s latency to the comparison.
-15. `ReviewQueue` is a JSON file with read-modify-write, no file locking → races if two requests approve at once.
-16. Module-level `itertools.cycle` state in simulator is shared across all clients.
-17. New Hindsight client per call (connection overhead).
+11. ~~Duplicate ID-hashing logic in `/api/resolutions` and `_incident_from_fields()`.~~ *(fixed on demo-prep)*
+12. ~~Several `except Exception: pass` / `return None` blocks (mental model refresh, reflect, configure_bank) swallow errors silently — hard to debug in a live demo.~~ *(fixed on demo-prep)*
+13. ~~`GET /api/memory/models` and `/api/health` do heavy work (recall / reflect / refresh) on every GET; UI polling will hammer Hindsight and possibly Groq.~~ *(fixed on demo-prep)*
+14. ~~`reflect` runs inline inside `/api/analyze`, adding up to 15 s latency to the comparison.~~ *(fixed on demo-prep)*
+15. ~~`ReviewQueue` is a JSON file with read-modify-write, no file locking → races if two requests approve at once.~~ *(fixed on demo-prep)*
+16. ~~Module-level `itertools.cycle` state in simulator is shared across all clients.~~ *(fixed on demo-prep)*
+17. ~~New Hindsight client per call (connection overhead).~~ *(fixed on demo-prep)*
 
 ### 7.4 Docs / repo hygiene
-18. **Large uncommitted work:** 14 modified files (+1,208 lines) and 10 untracked files (postmortem, mental_models, simulator, AlertStream, MemoryKnowledge, Docker files, new tests). Only one commit exists. Risk of losing work; commit before more changes.
-19. Docs are stale: ARCHITECTURE.md says "without training or Hindsight Reflect" and PRD mentions only the 8-case eval, but code now uses Reflect, mental models, post-mortems, SSE and the 20-incident curve.
+18. ~~**Large uncommitted work:** 14 modified files (+1,208 lines) and 10 untracked files (postmortem, mental_models, simulator, AlertStream, MemoryKnowledge, Docker files, new tests). Only one commit exists. Risk of losing work; commit before more changes.~~ *(fixed on demo-prep)*
+19. ~~Docs are stale: ARCHITECTURE.md says "without training or Hindsight Reflect" and PRD mentions only the 8-case eval, but code now uses Reflect, mental models, post-mortems, SSE and the 20-incident curve.~~ *(fixed on demo-prep)*
 20. README install steps are Windows-first; Linux is a footnote.
 21. Band AI integration absent; content guide missing.
 
@@ -189,14 +191,14 @@ No authentication. Intended for loopback only.
 ## 9. Suggested improvements (prioritized)  **[Assessment]**
 
 **P0 — before demo**
-1. Commit current work (`git add` untracked files too).
-2. Label the 20-incident curve "simulated with fixed MTTR assumptions" in UI, or better: run it through the real `compare()` with a fresh Hindsight bank.
+1. ~~Commit current work (`git add` untracked files too).~~ *(fixed on demo-prep)*
+2. ~~Label the 20-incident curve "simulated with fixed MTTR assumptions" in UI, or better: run it through the real `compare()` with a fresh Hindsight bank.~~ *(fixed on demo-prep)*
 3. Add a fair baseline (keyword/vector search over the same incidents without Hindsight) so the comparison is memory-system vs memory-system, not memory vs nothing.
-4. Fix family collision (TLS → webhook): use word-boundary weighted scoring or let the model choose the family.
+4. ~~Fix family collision (TLS → webhook): use word-boundary weighted scoring or let the model choose the family.~~ *(fixed on demo-prep)*
 5. Update ARCHITECTURE.md / PRD to match current features.
 
 **P1 — quality**
-6. Replace exact-string match for novel incidents with Hindsight similarity score threshold + normalized logs (strip timestamps/IDs).
+6. ~~Replace exact-string match for novel incidents with Hindsight similarity score threshold + normalized logs (strip timestamps/IDs).~~ *(fixed on demo-prep)*
 7. Normalize / cluster root causes before conflict detection.
 8. Cache `/api/health` and `/api/memory/models`; move reflect to an async/background call or a separate button.
 9. Log swallowed exceptions; surface them in a debug panel.
