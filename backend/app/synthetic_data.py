@@ -1,0 +1,65 @@
+from .models import Incident
+
+ALERTS = [
+    {
+        "alert": "Checkout latency spike",
+        "severity": "SEV-1",
+        "logs": "14:32:05 WARN  checkout p99 latency 4.8s (limit 1.2s)\n14:32:06 ERROR db_pool acquire timeout • active 50/50\n14:32:08 ERROR POST /checkout 503 • worker=settlement",
+    },
+    {
+        "alert": "Gateway requests throttled",
+        "severity": "SEV-2",
+        "logs": "10:12:00 WARN  gateway retry burst • attempt=6\n10:12:01 ERROR provider HTTP 429 • quota exceeded",
+    },
+    {
+        "alert": "Webhook delivery delayed",
+        "severity": "SEV-2",
+        "logs": "09:08:41 WARN  webhook queue lag 180s\n09:08:45 ERROR consumer stalled • partition=3",
+    },
+    {
+        "alert": "Checkout rate anomaly",
+        "severity": "SEV-3",
+        "logs": "18:09:22 INFO  checkout volume changed\n18:09:24 WARN  insufficient telemetry • trace missing",
+    },
+]
+
+SEEDS = [
+    Incident(
+        incident_id="INC-104",
+        alert="Checkout DB pool exhausted",
+        logs="db_pool acquire timeout active 50/50 worker settlement checkout 503",
+        root_cause="Settlement worker holds idle connections",
+        failed_fix="Flushing the checkout cache had no effect.",
+        resolution="Released idle settlement leases and reset the pool.",
+        date="2026-11-23",
+        source="seed",
+    ),
+    Incident(
+        incident_id="INC-097",
+        alert="Checkout latency during settlement",
+        logs="settlement worker db_pool acquire timeout active 48/48",
+        root_cause="Settlement worker holds idle connections",
+        failed_fix="Adding checkout replicas increased pool contention.",
+        resolution="Fixed the lease cleanup path in the settlement worker.",
+        date="2026-11-07",
+        source="seed",
+    ),
+    Incident(
+        incident_id="INC-088",
+        alert="Gateway quota exceeded",
+        logs="gateway retry burst HTTP 429 provider quota",
+        root_cause="Unbounded gateway retries",
+        resolution="Restored the retry limit and backoff policy.",
+        date="2026-10-21",
+        source="seed",
+    ),
+    Incident(
+        incident_id="INC-081",
+        alert="Webhook backlog",
+        logs="webhook queue lag consumer stalled partition",
+        root_cause="Stalled webhook partition consumer",
+        resolution="Restored the consumer assignment for the blocked partition.",
+        date="2026-10-06",
+        source="seed",
+    ),
+]

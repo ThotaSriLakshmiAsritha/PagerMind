@@ -1,0 +1,86 @@
+# PagerMind
+
+An on-call engineer investigates a fictional payment service. Groq ranks possible causes and selects safe diagnostic checks for the same alert with and without [Hindsight](https://hindsight.ai/oss/sdks/python). Inspect incident IDs and failed attempts, approve a fictional outcome, then repeat the alert. All inputs must be synthetic. There are no operational tools or automatic fixes.
+
+## Install once on Windows
+
+Tested with uv, CPython 3.12, Node 24, npm and Chrome. Run PowerShell from the repository root. The local API and the Hindsight server use separate environments. Skip installation if they already exist here.
+
+```powershell
+uv venv --python 3.12 .venv
+uv pip install --python .venv/Scripts/python.exe -r backend/requirements.txt
+uv venv --python 3.12 .hindsight-env
+uv pip install --python .hindsight-env/Scripts/python.exe "hindsight-api-slim[local-onnx,embedded-db]==1.3.2" flashrank
+npm.cmd ci --prefix frontend
+```
+
+## Enable Groq locally
+
+The backend uses `openai/gpt-oss-120b`, listed in Groq's [production catalog](https://console.groq.com/docs/models) and [strict structured output documentation](https://console.groq.com/docs/structured-outputs). Both modes use the same model and schema. The existing HTTP client handles the request. No Groq SDK install is needed.
+
+1. In the project root, run `if (!(Test-Path .env)) { Copy-Item .env.example .env }`. Open `.env` in a local editor and fill in the value after `GROQ_API_KEY=`. Keep this file private and ignored. Never put the key in a Vite variable, frontend, screenshot, chat or commit.
+2. Start or restart FastAPI from a fresh terminal. Process environment variables take precedence over the file. Hindsight and Vite can keep running.
+3. Open Investigation and click **Run comparison**. With the first preset and a seeded bank, look for **Groq · openai/gpt-oss-120b** and a log signal on each card. The app sends synthetic alerts and logs to Groq. The memory request also includes matching records, including reviewed outcomes. Use an approved demo key and invented data only. A comparison can consume two requests. Evaluation can consume up to 16.
+
+Without a key, the same workflow runs with **Rules fallback** and real local recall. **Safety rules** means a deterministic escalation skipped generation. Loading the UI, checking health, seeding and recording a resolution do not invoke Groq.
+
+## Run in three terminals
+
+1. Start local Hindsight. Wait for application startup to complete. First boot downloads the public MiniLM embedding model and initializes a named embedded Postgres database. This [configuration](https://hindsight.ai/oss/developer/configuration) uses chunk retention, ONNX embeddings and reciprocal rank fusion. It needs no cloud account or generation key.
+
+```powershell
+powershell.exe -NoProfile -File .\local_memory.ps1
+```
+
+2. Preload and verify all four incident IDs, then start FastAPI. Seeding uses stable document IDs. It preserves approved reviews.
+
+```powershell
+.venv/Scripts/python.exe -m backend.seed_memory
+.venv/Scripts/python.exe -m uvicorn backend.app.main:app --port 8000
+```
+
+3. Start React and open [PagerMind](http://127.0.0.1:5173/).
+
+```powershell
+npm.cmd --prefix frontend run dev
+```
+
+Press Ctrl+C in each terminal to stop. Keep all servers on loopback. This single-user demo has no authentication. Only enter invented alerts, logs and outcomes. The approval checkbox records a human assertion in the simulation.
+
+## Show learning in one minute
+
+Open **Try learning demo** in Investigation. Run the fictional receipt alert. Review the supplied sample findings, edit them if needed, then check approval and save. Click **Replay same alert**. The before/after panel checks whether the new Hindsight response actually cites the saved incident ID. Compare the baseline below and inspect the evidence. Choose **New trace** for another rehearsal without clearing the bank. Each approved rehearsal adds a synthetic record.
+
+The timeline shows recent records from the bank recall query. Open a card to inspect the symptoms and historical actions. **Load this alert** places the original alert and logs into the custom form for a manual comparison. That demonstrates a recurrence of a known alert. The guided demo demonstrates retaining a new one.
+
+## Environment
+
+Defaults work without a file. To override, copy `.env.example` to `.env` and restart FastAPI. `HINDSIGHT_BASE_URL` defaults to http://127.0.0.1:8888, `HINDSIGHT_BANK_ID` to `pagermind-payment-service`, and `HINDSIGHT_API_KEY` is empty for local use. Keep secrets server-side. To rehearse from scratch, use a fresh demo bank ID and seed it. Use a dedicated synthetic instance only.
+
+## Verify
+
+```powershell
+.venv/Scripts/python.exe -m pytest -q backend/tests
+npm.cmd --prefix frontend run build
+```
+
+Python tests isolate Groq using a mock transport or missing key. The optional Python integration test writes two synthetic documents into a new local Hindsight test bank. For Chrome tests, leave local Hindsight running on port 8888. Playwright launches its own API and Vite on 8077 and 5187. It disables Groq, seeds a separate local bank, saves a fictional review and checks recall. Test banks persist, and screenshots go to `.local`. The normal app and demo bank can stay online.
+
+```powershell
+$env:PAGERMIND_LIVE_TEST = '1'
+.venv/Scripts/python.exe -m pytest -q backend/tests
+npm.cmd --prefix frontend run test:demo
+```
+
+## Troubleshooting
+
+- For Rules fallback, check the displayed reason. For a missing key, check the root file and restart the API. For HTTP 401/403 check key and model permissions, and for 429 wait for the limit to reset. Invalid or timed-out completions leave the original rules intact. Each new comparison starts a fresh attempt.
+
+- If the Python launcher points to an old interpreter, use the explicit environment paths above.
+- If Hindsight appears offline, check its startup logs and [health](http://127.0.0.1:8888/health), then rerun seeding. A missing bank may reject recall until its first write. A failed recall leaves only the baseline available. For an empty response check the bank ID and tag. The local launcher needs network access for the initial model download.
+- If no alerts appear, check [FastAPI](http://127.0.0.1:8000/docs) and the Vite proxy on 5173. Stop a conflicting local service before restarting.
+- If scores change after a review, inspect the evidence. Measurements use the current bank.
+
+## Hackathon handoff
+
+See the [60-second script](docs/DEMO_SCRIPT.md), [memory and architecture](docs/ARCHITECTURE.md), [evaluation](docs/EVALUATION.md), [API](docs/API.md), [data model](docs/DATA_MODEL.md), [requirements](docs/PRD.md) and [open questions](docs/OPEN_QUESTIONS.md). Prepare the GitHub repository, live walkthrough, demo recording and memory explanation. Each participant also owes an article, social post and video under the missing guide. Band AI desktop remains an organizer requirement.

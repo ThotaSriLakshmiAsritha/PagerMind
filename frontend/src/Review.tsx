@@ -1,0 +1,112 @@
+import { useEffect, useRef, useState } from "react";
+import { X, ShieldCheck } from "lucide-react";
+import { api, type AlertInput } from "./api";
+
+export function Review({
+  input,
+  close,
+  done,
+  draft,
+}: {
+  input: AlertInput;
+  close: () => void;
+  done: (id: string) => void;
+  draft?: { root_cause: string; failed_fix: string; resolution: string };
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [approved, setApproved] = useState(false);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      onCancel={(e) => (busy ? e.preventDefault() : close())}
+    >
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const fields = Object.fromEntries(new FormData(e.currentTarget));
+          setBusy(true);
+          try {
+            const result = await api<{ incident_id: string }>("resolutions", {
+              ...input,
+              ...fields,
+              failed_fix: fields.failed_fix || null,
+              approved,
+            });
+            done(result.incident_id);
+          } catch (e) {
+            setError(String(e));
+            setBusy(false);
+          }
+        }}
+      >
+        <div className="bar">
+          <h2>Record resolution</h2>
+          <button
+            type="button"
+            disabled={busy}
+            aria-label="Close"
+            onClick={close}
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <p>{input.alert}</p>
+        {draft && (
+          <small>
+            Sample findings for this simulation. Review or edit before
+            approving.
+          </small>
+        )}
+        <label>
+          Confirmed fictional cause
+          <input
+            name="root_cause"
+            defaultValue={draft?.root_cause}
+            required
+            minLength={3}
+            maxLength={140}
+          />
+        </label>
+        <label>
+          Failed attempt (optional)
+          <input
+            name="failed_fix"
+            defaultValue={draft?.failed_fix}
+            minLength={4}
+            maxLength={500}
+          />
+        </label>
+        <label>
+          What resolved the incident?
+          <textarea
+            name="resolution"
+            defaultValue={draft?.resolution}
+            required
+            minLength={4}
+            maxLength={500}
+          />
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={approved}
+            onChange={(e) => setApproved(e.target.checked)}
+            required
+          />
+          I reviewed and approve this fictional outcome for simulation only.
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button className="primary" disabled={busy || !approved}>
+          <ShieldCheck size={17} />
+          {busy ? "Saving…" : "Approve and save to Hindsight"}
+        </button>
+        <small>No remediation will run.</small>
+      </form>
+    </dialog>
+  );
+}

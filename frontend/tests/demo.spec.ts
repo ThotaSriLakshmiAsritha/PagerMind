@@ -1,0 +1,171 @@
+import { test, expect } from "@playwright/test";
+
+test("model and fallback labels stay separate in a mixed response", async ({
+  page,
+}) => {
+  const result = {
+    hypotheses: ["Pool saturation"],
+    next_steps: ["Inspect pool usage."],
+    uncertainty: "High",
+    escalation: false,
+    evidence: [],
+  };
+  let calls = 0;
+  await page.route("**/api/analyze", (route) => {
+    calls++;
+    return route.fulfill({
+      json: {
+        baseline: {
+          ...result,
+          engine: "groq",
+          model: "openai/gpt-oss-120b",
+          log_signal: "active 50/50",
+        },
+        memory: {
+          ...result,
+          engine: "fallback",
+          fallback_reason: "Groq timed out",
+        },
+        error: null,
+      },
+    });
+  });
+  await page.goto("/");
+  const run = page.getByRole("button", { name: "Run comparison" });
+  await expect(run).toBeEnabled();
+  expect(calls).toBe(0);
+  await run.click();
+  const baseline = page.locator("article").first();
+  await expect(baseline).toContainText("Groq · openai/gpt-oss-120b");
+  await expect(baseline).toContainText("Log signal · active 50/50");
+  await expect(page.locator("article").last()).toContainText(
+    "Rules fallback · Groq timed out",
+  );
+  expect(calls).toBe(1);
+});
+
+test("live investigation, human approval, escalation and metrics", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByText("Hindsight online")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: "../.local/timeline.png", fullPage: true });
+  await page.getByRole("button", { name: "Run comparison" }).click();
+  await expect(
+    page.locator("article").getByText(/Rules fallback · Groq key missing/),
+  ).toHaveCount(2);
+  const baseline = page.locator("article").first();
+  const memory = page.locator("article").last();
+  await expect(page.locator(".delta")).toContainText(
+    "What changed with memory",
+  );
+  await expect(page.locator(".delta")).toContainText("INC-104 and INC-097");
+  await expect(
+    page.locator(".event").filter({ hasText: "Cited in comparison" }),
+  ).toHaveCount(2);
+  await expect(
+    baseline.getByText("Database connection pool saturation", { exact: false }),
+  ).toBeVisible();
+  await expect(memory.locator(".rank").first()).toContainText(
+    "Settlement worker holds idle connections",
+  );
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: "../.local/desktop.png", fullPage: true });
+  await memory.locator("summary").first().click();
+  await expect(memory.getByText(/reset the pool/)).toBeVisible();
+  await page.getByRole("button", { name: "Record resolution" }).click();
+  const save = page.getByRole("button", { name: /Approve and save/ });
+  await expect(save).toBeDisabled();
+  await page.getByRole("checkbox").check();
+  await expect(save).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await page.getByRole("combobox").selectOption("3");
+  await page.getByRole("button", { name: "Run comparison" }).click();
+  await expect(memory.getByText(/human escalation required/)).toBeVisible();
+  await expect(memory.getByText("Safety rules · Groq skipped")).toBeVisible();
+  await page.getByRole("button", { name: "Custom alert" }).click();
+  await page.getByPlaceholder("Fictional alert title").fill("Gateway delayed");
+  await page
+    .getByLabel("Synthetic log excerpt")
+    .fill("provider quota gateway retry burst HTTP 429");
+  await page.getByRole("button", { name: "Run comparison" }).click();
+  await expect(memory.locator(".rank").first()).toContainText(
+    "Unbounded gateway retries",
+  );
+  await page.getByRole("button", { name: "Memory bank" }).click();
+  await page.locator(".event").first().click();
+  await expect(page.locator("summary").first()).toBeVisible();
+  await page.getByRole("button", { name: "Evaluation" }).click();
+  await page.getByRole("button", { name: "Run 8 cases" }).click();
+  await expect(
+    page.getByText(/0 Groq · 6 rules fallback · 2 safety rules/),
+  ).toHaveCount(2, { timeout: 20000 });
+  await expect(page.locator("tbody").last().getByRole("row")).toHaveCount(8, {
+    timeout: 20000,
+  });
+});
+test("phone layout", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await expect(page.locator(".event").first()).toBeVisible();
+  await page.screenshot({
+    path: "../.local/phone-timeline.png",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Run comparison" }).click();
+  await expect(page.locator(".accent .rank").first()).toBeVisible();
+  await page.screenshot({ path: "../.local/mobile.png", fullPage: true });
+  expect(
+    await page.evaluate(() => document.body.scrollWidth),
+  ).toBeLessThanOrEqual(375);
+});
+
+test("guided review remembers the new incident and preserves the original escalation", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try learning demo" }).click();
+  const logs = await page.locator(".console pre").innerText();
+  await page.getByRole("button", { name: "Run comparison" }).click();
+  await expect(page.getByText("No matching precedent")).toBeVisible();
+  await page.getByRole("button", { name: "Review resolution" }).click();
+  const approve = page.getByRole("button", { name: /Approve and save/ });
+  await expect(approve).toBeDisabled();
+  await page.getByRole("checkbox").check();
+  await approve.click();
+  await expect(page.getByRole("status")).toContainText("Saved INC-");
+  const id = (await page.getByRole("status").innerText()).match(
+    /INC-[A-Z0-9]+/,
+  )![0];
+  const replay = page.getByRole("button", { name: "Replay same alert" });
+  await replay.click();
+  await expect(page.getByText("New resolution recalled")).toBeVisible();
+  await expect(page.locator(".pair")).toContainText("Before saving · Escalate");
+  await expect(page.locator(".pair")).toContainText("After replay · Review");
+  await expect(page.locator(".delta")).toContainText(id);
+  await expect(page.locator(".accent .rank").first()).toContainText(
+    "Missing font bundle",
+  );
+  expect(await page.locator(".console pre").innerText()).toBe(logs);
+  await page.screenshot({ path: "../.local/replay.png", fullPage: true });
+  await page.route("**/api/analyze", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.memory = { ...data.baseline, mode: "hindsight" };
+    await route.fulfill({ json: data });
+  });
+  await replay.click();
+  await expect(page.getByText("Saved record not recalled")).toBeVisible();
+  await page.unroute("**/api/analyze");
+  await page.getByRole("button", { name: "New trace" }).click();
+  expect(await page.locator(".console pre").innerText()).not.toBe(logs);
+  await expect(page.locator(".delta")).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Memory bank" }).click();
+  const first = page.locator(".event").first();
+  await expect(first).toContainText(id);
+  await first.click();
+  await page.getByRole("button", { name: "Load this alert" }).click();
+  await expect(page.getByLabel("Synthetic log excerpt")).toHaveValue(logs);
+});
