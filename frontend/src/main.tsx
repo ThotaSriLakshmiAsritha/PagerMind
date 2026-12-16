@@ -26,9 +26,12 @@ import {
   type AlertInput,
   type Comparison,
   type Health,
+  type PostMortemDraft,
   type Preset,
 } from "./api";
 import { Report } from "./Report";
+import { AlertStream } from "./AlertStream";
+import { MemoryKnowledge } from "./MemoryKnowledge";
 import {
   ChangeSummary,
   DemoSteps,
@@ -57,6 +60,8 @@ function App() {
   const [review, setReview] = useState(false);
   const [replay, setReplay] = useState<Replay>();
   const [demo, setDemo] = useState<AlertInput>();
+  const [knowledgeKey, setKnowledgeKey] = useState(0);
+  const [draftNotice, setDraftNotice] = useState("");
   const refreshId = useRef(0);
   const [copied, setCopied] = useState(false);
   const preset = presets[selected];
@@ -105,8 +110,25 @@ function App() {
     setDemo(undefined);
     setComparison(undefined);
     setReplay(undefined);
+    setDraftNotice("");
     setError("");
     setCopied(false);
+  }
+  async function resolveAndDraft() {
+    setError("");
+    setDraftNotice("");
+    try {
+      const draft = await api<PostMortemDraft>("incidents/resolve", {
+        alert: input.alert,
+        logs: input.logs,
+      });
+      setKnowledgeKey((k) => k + 1);
+      setDraftNotice(
+        `Auto-generated post-mortem ${draft.draft_id} (${draft.generated_by}). Review it in Memory bank to retain.`,
+      );
+    } catch (e) {
+      setError(String(e));
+    }
   }
   function load({ alert, logs }: AlertInput) {
     change(-1);
@@ -159,7 +181,12 @@ function App() {
           <>
             <div className="bar">
               <h1>Memory bank</h1>
-              <button onClick={refresh}>
+              <button
+                onClick={() => {
+                  void refresh();
+                  setKnowledgeKey((k) => k + 1);
+                }}
+              >
                 <RefreshCw size={15} />
                 Refresh
               </button>
@@ -170,6 +197,10 @@ function App() {
                 {health.error}
               </p>
             )}
+            <MemoryKnowledge
+              refreshKey={knowledgeKey}
+              onRetained={() => void refresh()}
+            />
             <Timeline
               health={health}
               load={load}
@@ -380,15 +411,29 @@ function App() {
                 <div className="bar results">
                   <h2>Response comparison</h2>
                   {!demo && (
-                    <button
-                      disabled={!comparison?.memory}
-                      onClick={() => setReview(true)}
-                    >
-                      <CirclePlus size={16} />
-                      Record resolution
-                    </button>
+                    <div className="streamActions">
+                      <button
+                        disabled={!comparison?.memory}
+                        onClick={() => void resolveAndDraft()}
+                      >
+                        <CircleCheck size={16} />
+                        Resolve & auto post-mortem
+                      </button>
+                      <button
+                        disabled={!comparison?.memory}
+                        onClick={() => setReview(true)}
+                      >
+                        <CirclePlus size={16} />
+                        Record resolution
+                      </button>
+                    </div>
                   )}
                 </div>
+                {draftNotice && (
+                  <p className="notice" role="status">
+                    {draftNotice}
+                  </p>
+                )}
                 <div className="grid" aria-live="polite">
                   <Report result={comparison?.baseline} busy={busy} />
                   <Report
@@ -399,6 +444,15 @@ function App() {
                   />
                 </div>
               </>
+            )}
+            {!demo && (
+              <AlertStream
+                busy={busy}
+                onSelect={(next) => {
+                  load(next);
+                  void compare(next);
+                }}
+              />
             )}
             {!demo && (
               <Timeline

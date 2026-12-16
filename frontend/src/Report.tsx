@@ -111,6 +111,12 @@ export function Report({
               Log signal · <code>{result.log_signal}</code>
             </small>
           )}
+          {result.reflect_summary && (
+            <div className="reflectBox">
+              <small>Hindsight reflect</small>
+              <p>{result.reflect_summary}</p>
+            </div>
+          )}
           {result.escalation && (
             <p className="warning">
               <ShieldAlert size={17} /> {result.uncertainty} uncertainty · human

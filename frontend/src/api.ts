@@ -20,6 +20,7 @@ export function originLabel(result: Origin) {
 }
 export type Result = Origin & {
   log_signal: string | null;
+  reflect_summary?: string | null;
   hypotheses: string[];
   next_steps: string[];
   uncertainty: string;
@@ -36,6 +37,79 @@ export type Health = {
   records: Incident[];
   bank_id: string;
   error?: string;
+};
+export type PostMortemDraft = AlertInput & {
+  draft_id: string;
+  service: string;
+  summary: string;
+  root_cause: string;
+  contributing_factors: string[];
+  what_worked: string[];
+  failed_fix: string | null;
+  resolution: string;
+  detection_gap_minutes: number;
+  prevention_actions: string[];
+  generated_by: "groq" | "rules";
+  status: "pending" | "approved" | "edited" | "rejected";
+  retained_incident_id: string | null;
+  created_at: string;
+};
+export type MentalModelPattern = {
+  pattern: string;
+  frequency: number;
+  proven_fixes: string[];
+  failed_fixes: string[];
+  incident_ids: string[];
+};
+export type MentalModelSummary = {
+  model_id: string;
+  name: string;
+  scope: string;
+  source: "hindsight_reflect" | "groq_synthesis" | "rules_consolidation";
+  version: number;
+  summary: string;
+  fragile_components: string[];
+  patterns: MentalModelPattern[];
+  avoid_actions: string[];
+  evidence_ids: string[];
+  updated_at: string;
+};
+export type MentalModelsResponse = {
+  available: boolean;
+  bank_id: string;
+  models: MentalModelSummary[];
+  error?: string;
+};
+export type StreamAlert = AlertInput & {
+  stream_id: string;
+  severity: "SEV-1" | "SEV-2" | "SEV-3";
+  novel: boolean;
+  timestamp: string;
+  service: string;
+};
+export type LearningCurveStep = {
+  step: number;
+  alert: string;
+  family: string;
+  recalled_count: number;
+  baseline_correct: boolean;
+  memory_correct: boolean;
+  baseline_mttr: number;
+  memory_mttr: number;
+  avoided_failed_fix: boolean;
+  baseline_accuracy: number;
+  memory_accuracy: number;
+  mental_model_observations: number;
+};
+export type LearningCurveReport = {
+  simulated: true;
+  total_incidents: number;
+  baseline_avg_mttr: number;
+  memory_avg_mttr: number;
+  mttr_reduction_pct: number;
+  baseline_final_accuracy: number;
+  memory_final_accuracy: number;
+  steps: LearningCurveStep[];
 };
 type Metrics = Record<
   "correct" | "hit" | "routing",

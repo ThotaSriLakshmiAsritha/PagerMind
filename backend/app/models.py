@@ -47,9 +47,97 @@ class Result(BaseModel):
     model: str | None = None
     fallback_reason: str | None = None
     log_signal: str | None = None
+    reflect_summary: str | None = None
     hypotheses: list[str]
     next_steps: list[str]
     uncertainty: str
     escalation: bool
     approval_required: Literal[True] = True
     evidence: list[Incident]
+
+
+class ResolveIncidentRequest(Alert):
+    root_cause: Title | None = None
+    resolution: Note | None = None
+    failed_fix: Note | None = None
+    detection_gap_minutes: float = Field(default=12.0, ge=0.0, le=1440.0)
+
+
+class PostMortemDraft(Alert):
+    draft_id: str
+    service: Literal["payment-service"] = "payment-service"
+    summary: str
+    root_cause: Title
+    contributing_factors: list[str]
+    what_worked: list[str]
+    failed_fix: Note | None = None
+    resolution: Note
+    detection_gap_minutes: float
+    prevention_actions: list[str]
+    generated_by: Literal["groq", "rules"]
+    status: Literal["pending", "approved", "edited", "rejected"] = "pending"
+    retained_incident_id: str | None = None
+    created_at: str
+
+
+class CurateDraftRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    root_cause: Title | None = None
+    resolution: Note | None = None
+    failed_fix: Note | None = None
+
+
+class MentalModelPattern(BaseModel):
+    pattern: str
+    frequency: int
+    proven_fixes: list[str]
+    failed_fixes: list[str]
+    incident_ids: list[str]
+
+
+class MentalModelSummary(BaseModel):
+    model_id: str
+    name: str
+    scope: str
+    source: Literal["hindsight_reflect", "groq_synthesis", "rules_consolidation"]
+    version: int
+    summary: str
+    fragile_components: list[str]
+    patterns: list[MentalModelPattern]
+    avoid_actions: list[str]
+    evidence_ids: list[str]
+    updated_at: str
+
+
+class StreamAlert(Alert):
+    stream_id: str
+    severity: Literal["SEV-1", "SEV-2", "SEV-3"]
+    novel: bool
+    timestamp: str
+    service: Literal["payment-service"] = "payment-service"
+
+
+class LearningCurveStep(BaseModel):
+    step: int
+    alert: str
+    family: str
+    recalled_count: int
+    baseline_correct: bool
+    memory_correct: bool
+    baseline_mttr: float
+    memory_mttr: float
+    avoided_failed_fix: bool
+    baseline_accuracy: float
+    memory_accuracy: float
+    mental_model_observations: int
+
+
+class LearningCurveReport(BaseModel):
+    simulated: Literal[True] = True
+    total_incidents: int
+    baseline_avg_mttr: float
+    memory_avg_mttr: float
+    mttr_reduction_pct: float
+    baseline_final_accuracy: float
+    memory_final_accuracy: float
+    steps: list[LearningCurveStep]

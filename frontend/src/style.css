@@ -844,6 +844,190 @@ form small {
   text-align: center;
   margin-top: 10px;
 }
+.reflectBox {
+  background: var(--wash);
+  border: 1px solid #d5cbff;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+.reflectBox small {
+  color: var(--brand);
+  font-weight: 650;
+}
+.reflectBox p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.streamPanel {
+  margin-top: 18px;
+  padding: 16px 18px;
+}
+.streamPanel h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+.streamActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.streamList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.streamItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fafbfe;
+}
+.streamMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.knowledgeStack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 16px 0 20px;
+}
+.knowledgeStack h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.modelGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+.modelCard,
+.queueCard {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  background: #fbfbfd;
+}
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.chipRow code {
+  background: var(--wash);
+  color: var(--brand);
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 12px;
+}
+.patternList,
+.queueList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.patternItem {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.avoidLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #b45309;
+}
+.draftDetails,
+.editGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+}
+.queueActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.curveWrap {
+  margin-top: 14px;
+}
+.kpiRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.kpiCard {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #fbfbfd;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kpiCard.accentKpi {
+  background: var(--wash);
+  border-color: #d5cbff;
+}
+.kpiCard strong {
+  font-size: 17px;
+}
+.curveSvg {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  padding: 6px;
+}
+.legendRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--mute);
+}
+.legendRow span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+.swatch.mem {
+  background: #6245db;
+}
+.swatch.base {
+  background: #9aa3b8;
+}
+.swatch.acc {
+  background: #15803d;
+}
 @media (max-width: 950px) {
   .top {
     gap: 20px;
@@ -912,8 +1096,16 @@ form small {
     gap: 4px;
   }
   .grid,
-  .composer {
+  .composer,
+  .modelGrid {
     grid-template-columns: 100%;
+  }
+  .kpiRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .streamItem {
+    flex-direction: column;
+    align-items: flex-start;
   }
   .composer {
     padding: 15px;

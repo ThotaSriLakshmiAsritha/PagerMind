@@ -169,3 +169,30 @@ test("guided review remembers the new incident and preserves the original escala
   await page.getByRole("button", { name: "Load this alert" }).click();
   await expect(page.getByLabel("Synthetic log excerpt")).toHaveValue(logs);
 });
+
+test("live alert stream, auto post-mortem review queue, mental models, and 20-incident learning curve", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Fire novel alert" }).click();
+  await expect(page.locator(".streamItem")).toContainText("Novel pattern");
+  await page.getByRole("button", { name: "Investigate" }).click();
+  await expect(page.locator(".delta")).toContainText("No matching precedent");
+
+  await page.getByRole("button", { name: "Resolve & auto post-mortem" }).click();
+  await expect(page.getByRole("status")).toContainText("Auto-generated post-mortem PM-");
+
+  await page.getByRole("button", { name: "Memory bank" }).click();
+  await expect(page.getByText("Service Health Knowledge")).toBeVisible();
+  await expect(page.getByText("Auto Post-Mortem Review Queue")).toBeVisible();
+  await expect(page.getByText("1 pending")).toBeVisible();
+
+  await page.getByRole("button", { name: "Approve & retain" }).click();
+  await expect(page.getByText("0 pending")).toBeVisible();
+  await expect(page.getByText(/Retained in Hindsight as INC-/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Evaluation" }).click();
+  await page.getByRole("button", { name: "Run 20-incident curve" }).click();
+  await expect(page.locator(".curveSvg")).toBeVisible();
+  await expect(page.getByText("MTTR reduction")).toBeVisible();
+});

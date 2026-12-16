@@ -45,6 +45,23 @@ powershell.exe -NoProfile -File .\local_memory.ps1
 npm.cmd --prefix frontend run dev
 ```
 
+## Run on Linux or via Docker Compose
+
+On Linux, use `./local_memory.sh`, `.venv/bin/python -m backend.seed_memory`, `.venv/bin/python -m uvicorn backend.app.main:app --port 8000`, and `npm --prefix frontend run dev`.
+
+Or start Hindsight, FastAPI (with seeding), and Vite in one command:
+
+```bash
+docker compose up --build
+```
+
+## Tier 1 learning-loop features
+
+- **Live alert stream:** Fire normal or novel synthetic alerts (or toggle auto-stream via SSE `/api/stream/alerts`) and click **Investigate**.
+- **Auto post-mortem & review queue:** Click **Resolve & auto post-mortem** after a comparison to synthesize a structured post-mortem draft (`POST /api/incidents/resolve`), then approve, edit, or reject it in **Memory bank**.
+- **Hybrid reflect & Service Health Knowledge:** Bank mission, skeptical disposition, and safety directives are registered with Hindsight (`configure_bank`). Service mental models use Hindsight native `reflect`/mental models when configured and fall back to Groq or deterministic consolidation locally.
+- **20-Incident MTTR learning curve:** Open **Evaluation** and click **Run 20-incident curve** to plot cold-start MTTR reduction and diagnosis accuracy across 20 sequential incidents.
+
 Press Ctrl+C in each terminal to stop. Keep all servers on loopback. This single-user demo has no authentication. Only enter invented alerts, logs and outcomes. The approval checkbox records a human assertion in the simulation.
 
 ## Show learning in one minute

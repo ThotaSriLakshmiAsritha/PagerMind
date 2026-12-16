@@ -18,7 +18,22 @@ async def compare(
         records = await memory.recall(alert.alert + "\n" + alert.logs)
     except MemoryErrorResponse as exc:
         return baseline, None, str(exc)
-    with_memory = await triage.rank(alert, diagnose(alert, records))
+    policy = diagnose(alert, records)
+    with_memory = await triage.rank(alert, policy)
+    if (
+        getattr(memory, "supports_reflect", False) is True
+        and hasattr(memory, "reflect")
+        and with_memory.evidence
+        and not with_memory.escalation
+    ):
+        reflect_text = await memory.reflect(
+            f"Given alert '{alert.alert}' with logs '{alert.logs}', summarize the most likely root cause, "
+            "relevant past incident IDs, and failed fixes to avoid."
+        )
+        if isinstance(reflect_text, str) and reflect_text.strip():
+            with_memory = with_memory.model_copy(
+                update={"reflect_summary": reflect_text.strip()}
+            )
     return baseline, with_memory, None
 
 
