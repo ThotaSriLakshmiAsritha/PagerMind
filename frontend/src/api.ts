@@ -170,6 +170,25 @@ export type LearningCurveReport = {
   steps: CurveStep[];
 };
 
+export type MemoryDiff = {
+  changed: boolean;
+  previous_top: string | null;
+  new_top: string | null;
+  previous_escalation: boolean;
+  new_escalation: boolean;
+  previous_tier: Result["evidence_tier"];
+  new_tier: Result["evidence_tier"];
+  new_evidence: {
+    incident_id: string;
+    root_cause: string;
+    similarity: number | null;
+    reviewed: boolean;
+    failed_fix: string | null;
+  }[];
+  dropped_evidence: string[];
+  explanation: string;
+};
+
 export async function api<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(
     "/api/" + path,

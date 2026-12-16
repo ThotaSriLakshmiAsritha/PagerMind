@@ -35,6 +35,8 @@ export function Review({
               ...input,
               ...fields,
               failed_fix: fields.failed_fix || null,
+              cause_key: fields.cause_key || null,
+              supersedes: fields.supersedes || null,
               approved,
             });
             done(result.incident_id);
@@ -70,6 +72,24 @@ export function Review({
             required
             minLength={3}
             maxLength={140}
+          />
+        </label>
+        <label>
+          Cause key (optional, groups reworded causes)
+          <input
+            name="cause_key"
+            placeholder="e.g. settlement_idle_connections"
+            pattern="[a-z0-9_]{3,60}"
+            maxLength={60}
+          />
+        </label>
+        <label>
+          Supersedes (optional, retires an older record)
+          <input
+            name="supersedes"
+            placeholder="INC-…"
+            pattern="INC-[A-Z0-9]{3,12}"
+            maxLength={16}
           />
         </label>
         <label>

@@ -4,26 +4,26 @@
   "systems": {
     "no_memory": {
       "correct": 0,
-      "abstained_correctly": 0,
-      "abstained": 1,
-      "confident_wrong": 19,
-      "final_accuracy": 0.0,
-      "right": 0,
+      "abstained_correctly": 1,
+      "abstained": 2,
+      "confident_wrong": 17,
+      "final_accuracy": 5.0,
+      "right": 1,
       "total": 20,
       "ci95": [
-        0,
-        16
+        1,
+        24
       ],
       "confident_wrong_ci95": [
-        76,
-        99
+        64,
+        95
       ]
     },
     "keyword_rag": {
-      "correct": 14,
-      "abstained_correctly": 4,
-      "abstained": 1,
-      "confident_wrong": 1,
+      "correct": 13,
+      "abstained_correctly": 5,
+      "abstained": 2,
+      "confident_wrong": 0,
       "final_accuracy": 90.0,
       "right": 18,
       "total": 20,
@@ -32,8 +32,8 @@
         97
       ],
       "confident_wrong_ci95": [
-        1,
-        24
+        0,
+        16
       ]
     },
     "hindsight": {
@@ -129,22 +129,20 @@
       "alert": "Receipt export delayed",
       "seen_before": false,
       "no_memory": {
-        "outcome": "confident_wrong",
-        "top": "Queue processing delay",
+        "outcome": "abstained_correctly",
+        "top": null,
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 25.0
       },
       "keyword_rag": {
-        "outcome": "confident_wrong",
-        "top": "Stalled webhook partition consumer",
-        "evidence": [
-          "INC-SIM003"
-        ],
-        "accuracy": 75.0
+        "outcome": "abstained_correctly",
+        "top": null,
+        "evidence": [],
+        "accuracy": 100.0
       },
       "hindsight": {
         "outcome": "abstained_correctly",
-        "top": "Queue processing delay",
+        "top": null,
         "evidence": [],
         "accuracy": 100.0
       }
@@ -157,7 +155,7 @@
         "outcome": "confident_wrong",
         "top": "Database connection pool saturation",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 20.0
       },
       "keyword_rag": {
         "outcome": "correct",
@@ -165,7 +163,7 @@
         "evidence": [
           "INC-SIM001"
         ],
-        "accuracy": 80.0
+        "accuracy": 100.0
       },
       "hindsight": {
         "outcome": "correct",
@@ -184,7 +182,7 @@
         "outcome": "confident_wrong",
         "top": "Provider rate limiting",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 16.7
       },
       "keyword_rag": {
         "outcome": "correct",
@@ -192,7 +190,7 @@
         "evidence": [
           "INC-SIM002"
         ],
-        "accuracy": 83.3
+        "accuracy": 100.0
       },
       "hindsight": {
         "outcome": "correct",
@@ -211,13 +209,13 @@
         "outcome": "abstained",
         "top": null,
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 14.3
       },
       "keyword_rag": {
         "outcome": "abstained",
         "top": null,
         "evidence": [],
-        "accuracy": 71.4
+        "accuracy": 85.7
       },
       "hindsight": {
         "outcome": "correct",
@@ -236,7 +234,7 @@
         "outcome": "confident_wrong",
         "top": "Queue processing delay",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 12.5
       },
       "keyword_rag": {
         "outcome": "correct",
@@ -244,7 +242,7 @@
         "evidence": [
           "INC-SIM003"
         ],
-        "accuracy": 75.0
+        "accuracy": 87.5
       },
       "hindsight": {
         "outcome": "correct",
@@ -263,13 +261,13 @@
         "outcome": "confident_wrong",
         "top": "Expired or untrusted TLS certificate",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 11.1
       },
       "keyword_rag": {
         "outcome": "abstained_correctly",
         "top": "Expired or untrusted TLS certificate",
         "evidence": [],
-        "accuracy": 77.8
+        "accuracy": 88.9
       },
       "hindsight": {
         "outcome": "abstained_correctly",
@@ -286,7 +284,7 @@
         "outcome": "confident_wrong",
         "top": "Database connection pool saturation",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 10.0
       },
       "keyword_rag": {
         "outcome": "correct",
@@ -295,7 +293,7 @@
           "INC-SIM001",
           "INC-SIM005"
         ],
-        "accuracy": 80.0
+        "accuracy": 90.0
       },
       "hindsight": {
         "outcome": "correct",
@@ -315,7 +313,7 @@
         "outcome": "confident_wrong",
         "top": "Provider rate limiting",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 9.1
       },
       "keyword_rag": {
         "outcome": "correct",
@@ -324,7 +322,7 @@
           "INC-SIM002",
           "INC-SIM006"
         ],
-        "accuracy": 81.8
+        "accuracy": 90.9
       },
       "hindsight": {
         "outcome": "correct",
@@ -344,7 +342,7 @@
         "outcome": "confident_wrong",
         "top": "Queue processing delay",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 8.3
       },
       "keyword_rag": {
         "outcome": "correct",
@@ -353,7 +351,7 @@
           "INC-SIM003",
           "INC-SIM008"
         ],
-        "accuracy": 83.3
+        "accuracy": 91.7
       },
       "hindsight": {
         "outcome": "correct",
@@ -373,7 +371,7 @@
         "outcome": "confident_wrong",
         "top": "Expired or untrusted TLS certificate",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 7.7
       },
       "keyword_rag": {
         "outcome": "correct",
@@ -381,7 +379,7 @@
         "evidence": [
           "INC-SIM009"
         ],
-        "accuracy": 84.6
+        "accuracy": 92.3
       },
       "hindsight": {
         "outcome": "correct",
@@ -400,7 +398,7 @@
         "outcome": "confident_wrong",
         "top": "Database connection pool saturation",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 7.1
       },
       "keyword_rag": {
         "outcome": "correct",
@@ -410,7 +408,7 @@
           "INC-SIM005",
           "INC-SIM010"
         ],
-        "accuracy": 85.7
+        "accuracy": 92.9
       },
       "hindsight": {
         "outcome": "correct",
@@ -428,24 +426,23 @@
       "alert": "Receipt export stalled",
       "seen_before": true,
       "no_memory": {
-        "outcome": "confident_wrong",
-        "top": "Queue processing delay",
+        "outcome": "abstained",
+        "top": null,
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 6.7
       },
       "keyword_rag": {
-        "outcome": "correct",
-        "top": "Missing font bundle in the receipt renderer",
-        "evidence": [
-          "INC-SIM004"
-        ],
+        "outcome": "abstained",
+        "top": null,
+        "evidence": [],
         "accuracy": 86.7
       },
       "hindsight": {
         "outcome": "correct",
         "top": "Missing font bundle in the receipt renderer",
         "evidence": [
-          "INC-SIM004"
+          "INC-SIM004",
+          "INC-SIM007"
         ],
         "accuracy": 100.0
       }
@@ -458,7 +455,7 @@
         "outcome": "confident_wrong",
         "top": "Provider rate limiting",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 6.2
       },
       "keyword_rag": {
         "outcome": "correct",
@@ -489,7 +486,7 @@
         "outcome": "confident_wrong",
         "top": "Queue processing delay",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 5.9
       },
       "keyword_rag": {
         "outcome": "correct",
@@ -520,7 +517,7 @@
         "outcome": "confident_wrong",
         "top": "Expired or untrusted TLS certificate",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 5.6
       },
       "keyword_rag": {
         "outcome": "correct",
@@ -549,7 +546,7 @@
         "outcome": "confident_wrong",
         "top": "Database connection pool saturation",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 5.3
       },
       "keyword_rag": {
         "outcome": "correct",
@@ -581,7 +578,7 @@
         "outcome": "confident_wrong",
         "top": "Provider rate limiting",
         "evidence": [],
-        "accuracy": 0.0
+        "accuracy": 5.0
       },
       "keyword_rag": {
         "outcome": "correct",

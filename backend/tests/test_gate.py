@@ -83,3 +83,7 @@ def test_adapter_reads_semantic_cosine_and_keeps_best_chunk(monkeypatch):
     monkeypatch.setattr(m, "_shared_client", lambda: Client())
     records = asyncio.run(m.recall("q"))
     assert len(records) == 1 and records[0].similarity == 0.74
+
+
+def test_stalled_export_is_not_a_queue_problem():
+    assert alert_families(terms("receipt renderer waiting for font bundle export stalled")) == []

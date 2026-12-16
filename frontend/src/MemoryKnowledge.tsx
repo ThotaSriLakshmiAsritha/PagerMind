@@ -35,7 +35,9 @@ export function MemoryKnowledge({
     root_cause: string;
     failed_fix: string;
     resolution: string;
-  }>({ root_cause: "", failed_fix: "", resolution: "" });
+    cause_key: string;
+    supersedes: string;
+  }>({ root_cause: "", failed_fix: "", resolution: "", cause_key: "", supersedes: "" });
   const [busyId, setBusyId] = useState("");
   const [reflecting, setReflecting] = useState(false);
   const [error, setError] = useState("");
@@ -84,6 +86,8 @@ export function MemoryKnowledge({
               root_cause: edits.root_cause,
               resolution: edits.resolution,
               failed_fix: edits.failed_fix || null,
+              cause_key: edits.cause_key || null,
+              supersedes: edits.supersedes || null,
             }
           : {};
       await api(`memory/${draft.draft_id}/approve`, body);
@@ -232,6 +236,26 @@ export function MemoryKnowledge({
                         />
                       </label>
                       <label>
+                        Cause key (optional)
+                        <input
+                          placeholder="e.g. settlement_idle_connections"
+                          value={edits.cause_key}
+                          onChange={(e) =>
+                            setEdits({ ...edits, cause_key: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Supersedes (optional)
+                        <input
+                          placeholder="INC-…"
+                          value={edits.supersedes}
+                          onChange={(e) =>
+                            setEdits({ ...edits, supersedes: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
                         Failed fix (optional)
                         <input
                           value={edits.failed_fix}
@@ -297,6 +321,8 @@ export function MemoryKnowledge({
                               root_cause: d.root_cause,
                               failed_fix: d.failed_fix ?? "",
                               resolution: d.resolution,
+                              cause_key: "",
+                              supersedes: "",
                             });
                           }
                         }}

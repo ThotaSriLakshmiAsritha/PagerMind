@@ -30,6 +30,7 @@ import {
   type Preset,
 } from "./api";
 import { Report } from "./Report";
+import { MemoryDiffPanel } from "./MemoryDiff";
 
 // One-click rewordings of seeded incidents (checked against live recall).
 const REWORDINGS = [
@@ -485,6 +486,9 @@ function App() {
               <>
                 {comparison && (
                   <ChangeSummary comparison={comparison} replay={replay} />
+                )}
+                {replay && comparison?.memory && (
+                  <MemoryDiffPanel before={replay.before} after={comparison.memory} />
                 )}
                 <div className="bar results">
                   <h2>Response comparison</h2>

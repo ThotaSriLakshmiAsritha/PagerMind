@@ -165,3 +165,22 @@ def test_heldout_set_runs_separately(provider):
     fam = data["systems"]["no_memory"]["family"]
     assert fam["total"] == 15 and fam["ci95"] is not None
     assert client.get("/api/evaluation?set=bogus").status_code == 422
+
+
+def test_cause_key_and_supersedes_are_stored(provider):
+    body = dict(review, cause_key="clock_drift", supersedes="INC-ABC123")
+    saved = client.post("/api/resolutions", json=body).json()
+    record = provider.retain.call_args.args[0]
+    assert record.cause_key == "clock_drift" and record.supersedes == "INC-ABC123"
+    assert record.incident_id == saved["incident_id"]
+    assert client.post("/api/resolutions", json=dict(review, cause_key="Bad Key!")).status_code == 422
+
+
+def test_superseded_record_is_ignored():
+    from backend.app.models import Alert
+    from backend.app.service import diagnose
+
+    old = SEEDS[0].model_copy(update={"root_cause": "Old wrong cause"})
+    new = SEEDS[1].model_copy(update={"incident_id": "INC-NEW999", "supersedes": old.incident_id, "source": "review"})
+    r = diagnose(Alert(alert="Checkout slow", logs="db_pool acquire timeout settlement"), [old, new])
+    assert [e.incident_id for e in r.evidence] == ["INC-NEW999"] and not r.escalation

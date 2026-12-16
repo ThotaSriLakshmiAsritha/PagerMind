@@ -145,6 +145,11 @@ test("guided review remembers the new incident and preserves the original escala
   await expect(page.locator(".accent .rank").first()).toContainText(
     "Missing font bundle",
   );
+  const diff = page.locator(".memoryDiff");
+  await expect(diff).toContainText(id);
+  await expect(diff).toContainText("human-reviewed");
+  await expect(diff).toContainText("similarity");
+  await expect(diff).toContainText("Missing font bundle");
   expect(await page.locator(".console pre").innerText()).toBe(logs);
   await page.screenshot({ path: "../.local/replay.png", fullPage: true });
   await page.route("**/api/analyze", async (route) => {

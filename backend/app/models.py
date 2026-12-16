@@ -158,3 +158,29 @@ class LearningCurveReport(BaseModel):
     baseline_final_accuracy: float
     memory_final_accuracy: float
     steps: list[LearningCurveStep]
+
+
+class DiffRequest(BaseModel):
+    before: Result
+    after: Result
+
+
+class DiffIncident(BaseModel):
+    incident_id: str
+    root_cause: str
+    similarity: float | None
+    reviewed: bool
+    failed_fix: str | None
+
+
+class MemoryDiff(BaseModel):
+    changed: bool
+    previous_top: str | None
+    new_top: str | None
+    previous_escalation: bool
+    new_escalation: bool
+    previous_tier: str
+    new_tier: str
+    new_evidence: list[DiffIncident]
+    dropped_evidence: list[str]
+    explanation: str

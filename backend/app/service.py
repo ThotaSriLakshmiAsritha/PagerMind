@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 
 from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
-from .models import Alert, Incident, Result
+from .models import Alert, DiffIncident, Incident, MemoryDiff, Result
 from .text import normalize_log_template
 
 # Hindsight semantic score (cosine on MiniLM embeddings of normalized text).
@@ -71,8 +71,9 @@ FAMILIES = {
         "check": "Compare request volume with the provider quota.",
     },
     "webhook_queue": {
-        "strong": {"backlog", "partition", "lag", "stalled"},
-        "weak": {"webhook", "consumer", "queue"},
+        "strong": {"backlog", "partition", "lag"},
+        # "stalled" alone also describes exports, jobs and renderers.
+        "weak": {"webhook", "consumer", "queue", "stalled"},
         "causes": ["Queue processing delay", "Slow webhook destination"],
         "check": "Review queue depth and consumer lag by partition.",
     },
@@ -228,4 +229,53 @@ def diagnose(alert: Alert, records: list[Incident] | None = None) -> Result:
         families=families,
         failed_fix_warnings=list(dict.fromkeys(warnings)),
         evidence=evidence,
+    )
+
+
+def memory_diff(before: Result, after: Result) -> MemoryDiff:
+    """Explain what a newly retained incident changed between two answers
+    to the same alert. Pure function of the two results."""
+    old_ids = {r.incident_id for r in before.evidence}
+    new_ids = {r.incident_id for r in after.evidence}
+    added = [r for r in after.evidence if r.incident_id not in old_ids]
+    prev_top = next(iter(before.hypotheses), None)
+    new_top = next(iter(after.hypotheses), None)
+    changed = prev_top != new_top or before.escalation != after.escalation
+    driver = next((r for r in added if r.root_cause == new_top), added[0] if added else None)
+    if not added:
+        explanation = "No new incident was recalled, so memory did not change the answer."
+    elif not changed:
+        explanation = f"{driver.incident_id} was recalled but agrees with the previous answer."
+    else:
+        sim = f" (similarity {driver.similarity:.2f})" if driver.similarity is not None else ""
+        who = "an engineer-reviewed" if driver.source == "review" else "a seed"
+        if after.escalation:
+            explanation = f"{driver.incident_id}{sim}, {who} incident, was recalled, and the alert still escalates."
+        else:
+            explanation = (
+                f"{driver.incident_id}{sim}, {who} incident, now explains the alert: "
+                f"'{new_top}' replaces "
+                + (f"'{prev_top}'" if prev_top else "no diagnosis")
+                + (" and escalation is no longer needed." if before.escalation else ".")
+            )
+    return MemoryDiff(
+        changed=changed,
+        previous_top=prev_top,
+        new_top=new_top,
+        previous_escalation=before.escalation,
+        new_escalation=after.escalation,
+        previous_tier=before.evidence_tier,
+        new_tier=after.evidence_tier,
+        new_evidence=[
+            DiffIncident(
+                incident_id=r.incident_id,
+                root_cause=r.root_cause,
+                similarity=r.similarity,
+                reviewed=r.source == "review",
+                failed_fix=r.failed_fix,
+            )
+            for r in added
+        ],
+        dropped_evidence=sorted(old_ids - new_ids),
+        explanation=explanation,
     )

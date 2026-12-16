@@ -1,0 +1,62 @@
+"""Print the evaluation tables in docs/EVALUATION.md from the committed runs.
+
+    python3 eval/render_tables.py > /tmp/tables.md
+Every number in the docs comes from eval/runs/*.json via this script.
+"""
+import json
+import sys
+from pathlib import Path
+
+RUNS = Path(__file__).parent / "runs"
+SYSTEMS = (("no_memory", "No memory"), ("keyword_rag", "Keyword RAG (BM25)"), ("hindsight", "Hindsight"))
+METRICS = [
+    ("top_cause", "Exact cause (cases with a known answer)"),
+    ("recall_at_3", "Right past incident in top 3"),
+    ("family", "Right failure family"),
+    ("escalation", "Right escalation call"),
+    ("confident_wrong", "Confidently wrong (lower is better)"),
+]
+
+
+def fmt(x):
+    if not x["ci95"]:
+        return f'{x["passed"]}/{x["total"]}'
+    return f'{x["passed"]}/{x["total"]} (95% CI {x["ci95"][0]}–{x["ci95"][1]}%)'
+
+
+def set_table(run):
+    out = ["| Metric | " + " | ".join(l for _, l in SYSTEMS) + " |", "|---|---:|---:|---:|"]
+    for key, label in METRICS:
+        out.append(f"| {label} | " + " | ".join(fmt(run["systems"][s][key]) for s, _ in SYSTEMS) + " |")
+    out.append("| Latency p50 / p95 | " + " | ".join(
+        f'{run["systems"][s]["latency_ms"]["p50"]} / {run["systems"][s]["latency_ms"]["p95"]} ms' for s, _ in SYSTEMS) + " |")
+    return "\n".join(out)
+
+
+def case_table(run):
+    out = ["| Case | Kind | " + " | ".join(l for _, l in SYSTEMS) + " |", "|---|---|---|---|---|"]
+    for c in run["cases"]:
+        out.append(f'| {c["alert"]} | {c["kind"]} | ' + " | ".join(c[s]["outcome"].replace("_", " ") for s, _ in SYSTEMS) + " |")
+    return "\n".join(out)
+
+
+def curve_table(run):
+    out = ["| System | Right (correct + right escalations) | Correct | Right escalations | Missed | Confidently wrong |",
+           "|---|---:|---:|---:|---:|---:|"]
+    for s, label in SYSTEMS:
+        v = run["systems"][s]
+        out.append(f'| {label} | {v["right"]}/{v["total"]} (95% CI {v["ci95"][0]}–{v["ci95"][1]}%) | {v["correct"]} | '
+                   f'{v["abstained_correctly"]} | {v["abstained"]} | {v["confident_wrong"]}/{v["total"]} '
+                   f'(95% CI {v["confident_wrong_ci95"][0]}–{v["confident_wrong_ci95"][1]}%) |')
+    return "\n".join(out)
+
+
+def load(name):
+    return json.loads((RUNS / name).read_text())
+
+
+if __name__ == "__main__":
+    which = sys.argv[1] if len(sys.argv) > 1 else "all"
+    main, held, curve = load("main-2026-12-17.json"), load("heldout-2026-12-17.json"), load("curve-2026-12-17.json")
+    parts = {"main": set_table(main), "heldout": set_table(held), "heldout_cases": case_table(held), "curve": curve_table(curve)}
+    print(parts[which] if which in parts else "\n\n".join(parts.values()))

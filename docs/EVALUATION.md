@@ -1,6 +1,6 @@
 # Evaluation
 
-All numbers below come from runs on 2026-12-17 against local Hindsight 1.3.2 in rules mode (no Groq key configured, so every eligible answer is the rules ranking). The raw output of each run is committed in `eval/runs/`. Intervals are 95% Wilson intervals.
+All numbers below come from runs on 2026-12-17. `python3 eval/render_tables.py` prints every table from the committed run files against local Hindsight 1.3.2 in rules mode (no Groq key configured, so every eligible answer is the rules ranking). The raw output of each run is committed in `eval/runs/`. Intervals are 95% Wilson intervals.
 
 Reproduce (with Hindsight running on :8888):
 
@@ -34,29 +34,29 @@ Latency `0.0 ms` means under 0.05 ms: in rules mode those systems make no networ
 
 | Metric | No memory | Keyword RAG (BM25) | Hindsight |
 |---|---:|---:|---:|
-| Exact cause (cases with a known answer) | 0/15 (0–20%) | 13/15 (62–96%) | 13/15 (62–96%) |
-| Right past incident in top 3 | 0/15 (0–20%) | 13/15 (62–96%) | 13/15 (62–96%) |
-| Right failure family | 13/15 (62–96%) | 13/15 (62–96%) | 13/15 (62–96%) |
-| Right escalation call | 20/24 (64–93%) | 22/24 (74–98%) | 22/24 (74–98%) |
-| Confidently wrong (lower is better) | 15/24 (43–79%) | 0/24 (0–14%) | 0/24 (0–14%) |
-| Latency p50 / p95 | 0.0 / 0.0 ms | 0.0 / 0.0 ms | 15.5 / 19.3 ms |
+| Exact cause (cases with a known answer) | 0/15 (95% CI 0–20%) | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) |
+| Right past incident in top 3 | 0/15 (95% CI 0–20%) | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) |
+| Right failure family | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) |
+| Right escalation call | 22/24 (95% CI 74–98%) | 22/24 (95% CI 74–98%) | 22/24 (95% CI 74–98%) |
+| Confidently wrong (lower is better) | 13/24 (95% CI 35–72%) | 0/24 (95% CI 0–14%) | 0/24 (95% CI 0–14%) |
+| Latency p50 / p95 | 0.0 / 0.0 ms | 0.0 / 0.0 ms | 20.5 / 25.0 ms |
 
 ## 2. Held-out set (16 cases): the unbiased number
 
-`eval/heldout.json` was written and committed (commit 7bf3720) before it was run, and it was run exactly once with unchanged thresholds. It has 13 reworded repeats (new wording, timestamps, IDs and log order; one is a reworded refund conflict whose right answer is to escalate) and 3 look-alike negatives with a different root cause, where the right answer is to escalate.
+`eval/heldout.json` was written and committed (commit 7bf3720) before it was run, and it was run exactly once with unchanged thresholds (`eval/runs/heldout-2026-12-17.json`). Afterwards, a unit test for the memory-diff feature exposed an unrelated classifier bug: "stalled" counted as a strong queue signal, so "receipt export stalled" looked like a queue problem. It was demoted to a weak signal. That change was not tuned on the held-out set. The held-out set was re-run once to check, and every count was identical (`eval/runs/heldout-2026-12-17-rerun-after-stalled-fix.json`). The main-set and curve tables below are from after the fix. Only the no-memory and keyword-RAG rows changed. It has 13 reworded repeats (new wording, timestamps, IDs and log order; one is a reworded refund conflict whose right answer is to escalate) and 3 look-alike negatives with a different root cause, where the right answer is to escalate.
 
 | Metric | No memory | Keyword RAG (BM25) | Hindsight |
 |---|---:|---:|---:|
-| Exact cause (cases with a known answer) | 0/12 (0–24%) | 9/12 (47–91%) | 12/12 (76–100%) |
-| Right past incident in top 3 | 0/12 (0–24%) | 9/12 (47–91%) | 12/12 (76–100%) |
-| Right failure family | 13/15 (62–96%) | 13/15 (62–96%) | 13/15 (62–96%) |
-| Right escalation call | 11/16 (44–86%) | 10/16 (39–82%) | 14/16 (64–97%) |
-| Confidently wrong (lower is better) | 13/16 (57–93%) | 3/16 (7–43%) | 2/16 (3–36%) |
+| Exact cause (cases with a known answer) | 0/12 (95% CI 0–24%) | 9/12 (95% CI 47–91%) | 12/12 (95% CI 76–100%) |
+| Right past incident in top 3 | 0/12 (95% CI 0–24%) | 9/12 (95% CI 47–91%) | 12/12 (95% CI 76–100%) |
+| Right failure family | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) |
+| Right escalation call | 11/16 (95% CI 44–86%) | 10/16 (95% CI 39–82%) | 14/16 (95% CI 64–97%) |
+| Confidently wrong (lower is better) | 13/16 (95% CI 57–93%) | 3/16 (95% CI 7–43%) | 2/16 (95% CI 3–36%) |
 | Latency p50 / p95 | 0.0 / 0.0 ms | 0.0 / 0.0 ms | 23.5 / 38.7 ms |
 
 Per case:
 
-| Case | Kind | No memory | Keyword RAG | Hindsight |
+| Case | Kind | No memory | Keyword RAG (BM25) | Hindsight |
 |---|---|---|---|---|
 | Payments stuck at confirmation step | reworded | abstained | abstained | correct |
 | Cart checkout times out under load | reworded | confident wrong | correct | correct |
@@ -86,11 +86,11 @@ Each system answers before the approved outcome is retained. On a first sighting
 
 | System | Right (correct + right escalations) | Correct | Right escalations | Missed | Confidently wrong |
 |---|---:|---:|---:|---:|---:|
-| No memory | 0/20 (0–16%) | 0 | 0 | 1 | 19/20 (76–99%) |
-| Keyword RAG | 18/20 (70–97%) | 14 | 4 | 1 | 1/20 (1–24%) |
-| Hindsight | 20/20 (84–100%) | 15 | 5 | 0 | 0/20 (0–16%) |
+| No memory | 1/20 (95% CI 1–24%) | 0 | 1 | 2 | 17/20 (95% CI 64–95%) |
+| Keyword RAG (BM25) | 18/20 (95% CI 70–97%) | 13 | 5 | 2 | 0/20 (95% CI 0–16%) |
+| Hindsight | 20/20 (95% CI 84–100%) | 15 | 5 | 0 | 0/20 (95% CI 0–16%) |
 
-The one-case gap between keyword RAG and Hindsight (18/20 vs 20/20) is **not statistically significant**: the intervals overlap almost entirely. It comes from the reworded receipt incident ("Receipt PDFs not generated").
+The two-case gap between keyword RAG and Hindsight (18/20 vs 20/20) is **not statistically significant**: the intervals overlap almost entirely. Keyword RAG escalated two repeats it should have answered (it missed them). Neither memory system was ever confidently wrong in the sequence.
 
 ## Similarity thresholds
 

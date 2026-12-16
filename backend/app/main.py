@@ -18,12 +18,13 @@ from .models import (
     Alert,
     Analysis,
     CurateDraftRequest,
+    DiffRequest,
     Incident,
     Resolution,
     ResolveIncidentRequest,
 )
 from .postmortem import ReviewQueue, synthesize_postmortem
-from .service import compare
+from .service import compare, memory_diff
 from .simulator import alert_stream, emit_alert
 from .text import normalize_log_template
 from .synthetic_data import ALERTS
@@ -143,6 +144,12 @@ async def analyze(request: Analysis):
         request, memory, GroqTriage(), baseline_only=request.mode == "baseline"
     )
     return {"baseline": baseline, "memory": recalled, "error": error}
+
+
+@app.post("/api/memory/diff")
+def diff_results(request: DiffRequest):
+    """What changed between two answers to the same alert (e.g. before and after an approval)."""
+    return memory_diff(request.before, request.after)
 
 
 @app.post("/api/analyze/reflect")
