@@ -30,6 +30,20 @@ import {
   type Preset,
 } from "./api";
 import { Report } from "./Report";
+
+// One-click rewordings of seeded incidents (checked against live recall).
+const REWORDINGS = [
+  {
+    label: "Reworded: DB pool (INC-097)",
+    alert: "Card payments stuck behind nightly settlement",
+    logs: "settlement batch keeps idle database connections open; checkout waits for a free connection",
+  },
+  {
+    label: "Reworded: webhook lag (INC-081)",
+    alert: "Merchant callbacks arriving late",
+    logs: "callback events piling up, one consumer partition is not moving",
+  },
+];
 import { AlertStream } from "./AlertStream";
 import { MemoryKnowledge } from "./MemoryKnowledge";
 import {
@@ -409,6 +423,45 @@ function App() {
                 )}
               </div>
             </section>
+            {!demo && (
+              <section className="panel reword" aria-label="Try a reworded alert">
+                <div>
+                  <b>Try a reworded alert</b>
+                  <small>
+                    Describe a known incident in your own words. Memory should
+                    still cite the past incident; keywords alone often fail.
+                  </small>
+                </div>
+                <div className="streamActions">
+                  {REWORDINGS.map((r) => (
+                    <button
+                      key={r.alert}
+                      disabled={busy}
+                      onClick={() => {
+                        change(-1);
+                        setCustom({ alert: r.alert, logs: r.logs });
+                      }}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      change(-1);
+                      setCustom({ alert: "", logs: "" });
+                      setTimeout(
+                        () => document.getElementById("preset")?.focus(),
+                        0,
+                      );
+                    }}
+                  >
+                    <PencilLine size={14} />
+                    Write my own
+                  </button>
+                </div>
+              </section>
+            )}
             {replay && !comparison?.memory && (
               <p className="notice" role="status">
                 Saved {replay.id} to Hindsight.{" "}

@@ -195,3 +195,25 @@ test("live alert stream, auto post-mortem review queue, mental models, and 20-in
   await expect(page.locator(".dots").first().locator("i")).toHaveCount(20);
   await expect(page.getByText(/MTTR/)).toHaveCount(0);
 });
+
+test("a reworded alert still cites the past incident", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Write my own" }).click();
+  await page
+    .getByPlaceholder("Fictional alert title")
+    .fill("Card payments stuck behind nightly settlement");
+  await page
+    .getByLabel("Synthetic log excerpt")
+    .fill(
+      "settlement batch keeps idle database connections open; checkout waits for a free connection",
+    );
+  await page.getByRole("button", { name: "Run comparison" }).click();
+  const memory = page.locator("article").last();
+  await expect(memory.locator(".bestMatch")).toContainText("INC-097");
+  await expect(memory.locator(".bestMatch")).toContainText("similarity");
+  await expect(memory).toContainText("Settlement worker holds idle connections");
+  // The one-click preset works too.
+  await page.getByRole("button", { name: "Reworded: webhook lag (INC-081)" }).click();
+  await page.getByRole("button", { name: "Run comparison" }).click();
+  await expect(page.locator("article").last().locator(".bestMatch")).toContainText("INC-081");
+});

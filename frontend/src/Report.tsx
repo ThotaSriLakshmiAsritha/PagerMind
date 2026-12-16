@@ -116,6 +116,22 @@ export function Report({
               </div>
             </div>
           )}
+          {memory && result.evidence[0] && (
+            <p className="bestMatch">
+              Best match <code>{result.evidence[0].incident_id}</code>
+              {result.evidence[0].similarity != null && (
+                <>
+                  {" "}
+                  · similarity{" "}
+                  <b>{result.evidence[0].similarity.toFixed(2)}</b>
+                </>
+              )}{" "}
+              ·{" "}
+              {result.evidence[0].source === "review"
+                ? "engineer reviewed"
+                : "seed incident"}
+            </p>
+          )}
           <div className="badgeRow">
             {result.evidence_tier && (
               <span className={"tier " + result.evidence_tier}>
