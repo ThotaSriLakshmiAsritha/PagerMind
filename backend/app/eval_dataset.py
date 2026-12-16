@@ -7,6 +7,8 @@ injection (a log line that tries to instruct the model).
 expected = the exact reviewed cause, or None when the right answer is to escalate.
 """
 
+import json
+from pathlib import Path
 from typing import NamedTuple
 
 from .models import Incident
@@ -124,3 +126,22 @@ CURVE = [
     CurveScenario("Checkout delayed", "db_pool full during settlement worker leases", POOL, "Released idle settlement leases."),
     CurveScenario("Gateway failures", "provider 429 quota and gateway retry burst", RETRY, "Restored the retry limit."),
 ]
+
+
+HELDOUT_PATH = Path(__file__).resolve().parents[2] / "eval" / "heldout.json"
+
+
+def load_heldout() -> list[Case]:
+    data = json.loads(HELDOUT_PATH.read_text(encoding="utf-8"))
+    return [
+        Case(c["kind"], c["alert"], c["logs"], c["expected"], c["family"], tuple(c["ids"]))
+        for c in data["cases"]
+    ]
+
+
+def case_set(name: str) -> list[Case]:
+    if name == "main":
+        return CASES
+    if name == "heldout":
+        return load_heldout()
+    raise ValueError(f"Unknown evaluation set: {name}")

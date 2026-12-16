@@ -47,7 +47,12 @@ function Curve({ curve }: { curve: LearningCurveReport }) {
         {systems.map((s) => (
           <div className={"kpiCard " + (s === "hindsight" ? "accentKpi" : "")} key={s}>
             <small>{systemLabel[s]}</small>
-            <strong>{curve.systems[s].final_accuracy}%</strong>
+            <strong>
+              {curve.systems[s].right}/{curve.systems[s].total}
+            </strong>
+            <small>
+              95% CI {curve.systems[s].ci95?.[0]}–{curve.systems[s].ci95?.[1]}%
+            </small>
             <small>
               {curve.systems[s].correct} correct ·{" "}
               {curve.systems[s].abstained_correctly} right escalations ·{" "}
@@ -87,66 +92,10 @@ function Curve({ curve }: { curve: LearningCurveReport }) {
   );
 }
 
-export function Scoreboard() {
-  const [report, setReport] = useState<Evaluation>();
-  const [curve, setCurve] = useState<LearningCurveReport>();
-  const [busy, setBusy] = useState(false);
-  const [curveBusy, setCurveBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function run() {
-    setBusy(true);
-    setError("");
-    setReport(undefined);
-    try {
-      setReport(await api<Evaluation>("evaluation"));
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function runCurve() {
-    setCurveBusy(true);
-    setError("");
-    try {
-      setCurve(await api<LearningCurveReport>("evaluation/learning-curve"));
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setCurveBusy(false);
-    }
-  }
-  const total = report ? report.cases.length : 0;
+function SetReport({ report }: { report: Evaluation }) {
+  const total = report.cases.length;
+  if (!report.systems) return null;
   return (
-    <>
-      <div className="bar">
-        <h1>Evaluation</h1>
-        <div className="streamActions">
-          <button onClick={() => void runCurve()} disabled={curveBusy}>
-            <TrendingUp size={15} />
-            {curveBusy ? "Running 20…" : "Run 20-incident curve"}
-          </button>
-          <button className="primary" onClick={run} disabled={busy}>
-            <Play size={15} />
-            {busy ? "Evaluating…" : "Run evaluation"}
-          </button>
-        </div>
-      </div>
-      {(error || report?.error || curve?.error) && (
-        <p className="warning">{error || report?.error || curve?.error}</p>
-      )}
-
-      <section className="panel block">
-        <h3>Three systems, one variable</h3>
-        <p>
-          Every run creates a fresh Hindsight bank, loads the same approved
-          incidents, and deletes the bank afterwards. All three systems share
-          the policy, the Groq ranking and the safety rules. Only the retriever
-          differs: none, BM25 keyword search, or Hindsight semantic recall.
-          Cases cover repeats, paraphrases, cascades, decoys, conflicting
-          history, novel incidents and a prompt injection.
-        </p>
-        {report?.systems && (
           <>
             <table>
               <thead>
@@ -227,8 +176,105 @@ export function Scoreboard() {
               </tbody>
             </table>
           </>
-        )}
+          );
+}
+
+export function Scoreboard() {
+  const [report, setReport] = useState<Evaluation>();
+  const [heldout, setHeldout] = useState<Evaluation>();
+  const [heldBusy, setHeldBusy] = useState(false);
+  const [curve, setCurve] = useState<LearningCurveReport>();
+  const [busy, setBusy] = useState(false);
+  const [curveBusy, setCurveBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function run() {
+    setBusy(true);
+    setError("");
+    setReport(undefined);
+    try {
+      setReport(await api<Evaluation>("evaluation"));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function runHeldout() {
+    setHeldBusy(true);
+    setError("");
+    try {
+      setHeldout(await api<Evaluation>("evaluation?set=heldout"));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setHeldBusy(false);
+    }
+  }
+  async function runCurve() {
+    setCurveBusy(true);
+    setError("");
+    try {
+      setCurve(await api<LearningCurveReport>("evaluation/learning-curve"));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setCurveBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="bar">
+        <h1>Evaluation</h1>
+        <div className="streamActions">
+          <button onClick={() => void runCurve()} disabled={curveBusy}>
+            <TrendingUp size={15} />
+            {curveBusy ? "Running 20…" : "Run 20-incident curve"}
+          </button>
+          <button onClick={() => void runHeldout()} disabled={heldBusy}>
+            <Play size={15} />
+            {heldBusy ? "Evaluating…" : "Run held-out set"}
+          </button>
+          <button className="primary" onClick={run} disabled={busy}>
+            <Play size={15} />
+            {busy ? "Evaluating…" : "Run evaluation"}
+          </button>
+        </div>
+      </div>
+      {(error || report?.error || heldout?.error || curve?.error) && (
+        <p className="warning">
+          {error || report?.error || heldout?.error || curve?.error}
+        </p>
+      )}
+
+      <section className="panel block">
+        <h3>Main set: three systems, one variable</h3>
+        <p>
+          Every run creates a fresh Hindsight bank, loads the same approved
+          incidents, and deletes the bank afterwards. All three systems share
+          the policy, the Groq ranking and the safety rules. Only the retriever
+          differs: none, BM25 keyword search, or Hindsight semantic recall.
+          Cases cover repeats, paraphrases, cascades, decoys, conflicting
+          history, novel incidents and a prompt injection.{" "}
+          <b>
+            The similarity thresholds were tuned on this set, so it flatters
+            Hindsight. The held-out set below is the unbiased number.
+          </b>
+        </p>
+        {report && <SetReport report={report} />}
         {!report && <small>Run the evaluation to compare the three systems.</small>}
+      </section>
+
+      <section className="panel block">
+        <h3>Held-out set (never used for tuning)</h3>
+        <p>
+          Reworded repeats with new wording, timestamps, IDs and log order,
+          plus look-alike alerts with a different root cause (the right
+          answer is to escalate). Written and committed before its first run.
+          With samples this small, a difference of one or two cases is not
+          significant: compare the intervals.
+        </p>
+        {heldout && <SetReport report={heldout} />}
+        {!heldout && <small>Run the held-out set.</small>}
       </section>
 
       <section className="panel block">

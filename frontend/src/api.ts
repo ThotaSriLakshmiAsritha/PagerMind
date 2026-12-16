@@ -130,6 +130,7 @@ export type Measurement = Origin & {
   ms: number;
 };
 export type Evaluation = {
+  set: "main" | "heldout";
   bank_id: string | null;
   error: string | null;
   kinds: Record<string, number>;
@@ -160,6 +161,10 @@ export type LearningCurveReport = {
       abstained: number;
       confident_wrong: number;
       final_accuracy: number;
+      right: number;
+      total: number;
+      ci95: number[] | null;
+      confident_wrong_ci95: number[] | null;
     }
   >;
   steps: CurveStep[];

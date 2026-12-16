@@ -1,0 +1,610 @@
+{
+  "error": null,
+  "total_incidents": 20,
+  "systems": {
+    "no_memory": {
+      "correct": 0,
+      "abstained_correctly": 0,
+      "abstained": 1,
+      "confident_wrong": 19,
+      "final_accuracy": 0.0,
+      "right": 0,
+      "total": 20,
+      "ci95": [
+        0,
+        16
+      ],
+      "confident_wrong_ci95": [
+        76,
+        99
+      ]
+    },
+    "keyword_rag": {
+      "correct": 14,
+      "abstained_correctly": 4,
+      "abstained": 1,
+      "confident_wrong": 1,
+      "final_accuracy": 90.0,
+      "right": 18,
+      "total": 20,
+      "ci95": [
+        70,
+        97
+      ],
+      "confident_wrong_ci95": [
+        1,
+        24
+      ]
+    },
+    "hindsight": {
+      "correct": 15,
+      "abstained_correctly": 5,
+      "abstained": 0,
+      "confident_wrong": 0,
+      "final_accuracy": 100.0,
+      "right": 20,
+      "total": 20,
+      "ci95": [
+        84,
+        100
+      ],
+      "confident_wrong_ci95": [
+        0,
+        16
+      ]
+    }
+  },
+  "steps": [
+    {
+      "step": 1,
+      "alert": "Checkout latency spike",
+      "seen_before": false,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Database connection pool saturation",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "abstained_correctly",
+        "top": "Database connection pool saturation",
+        "evidence": [],
+        "accuracy": 100.0
+      },
+      "hindsight": {
+        "outcome": "abstained_correctly",
+        "top": "Database connection pool saturation",
+        "evidence": [],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 2,
+      "alert": "Gateway requests throttled",
+      "seen_before": false,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Provider rate limiting",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "abstained_correctly",
+        "top": "Provider rate limiting",
+        "evidence": [],
+        "accuracy": 100.0
+      },
+      "hindsight": {
+        "outcome": "abstained_correctly",
+        "top": "Provider rate limiting",
+        "evidence": [],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 3,
+      "alert": "Webhook delivery delayed",
+      "seen_before": false,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Queue processing delay",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "abstained_correctly",
+        "top": "Queue processing delay",
+        "evidence": [],
+        "accuracy": 100.0
+      },
+      "hindsight": {
+        "outcome": "abstained_correctly",
+        "top": "Queue processing delay",
+        "evidence": [],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 4,
+      "alert": "Receipt export delayed",
+      "seen_before": false,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Queue processing delay",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "confident_wrong",
+        "top": "Stalled webhook partition consumer",
+        "evidence": [
+          "INC-SIM003"
+        ],
+        "accuracy": 75.0
+      },
+      "hindsight": {
+        "outcome": "abstained_correctly",
+        "top": "Queue processing delay",
+        "evidence": [],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 5,
+      "alert": "Checkout DB pool exhausted",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Database connection pool saturation",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Settlement worker holds idle connections",
+        "evidence": [
+          "INC-SIM001"
+        ],
+        "accuracy": 80.0
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Settlement worker holds idle connections",
+        "evidence": [
+          "INC-SIM001"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 6,
+      "alert": "Gateway quota exceeded",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Provider rate limiting",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Unbounded gateway retries",
+        "evidence": [
+          "INC-SIM002"
+        ],
+        "accuracy": 83.3
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Unbounded gateway retries",
+        "evidence": [
+          "INC-SIM002"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 7,
+      "alert": "Receipt PDFs not generated",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "abstained",
+        "top": null,
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "abstained",
+        "top": null,
+        "evidence": [],
+        "accuracy": 71.4
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Missing font bundle in the receipt renderer",
+        "evidence": [
+          "INC-SIM004"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 8,
+      "alert": "Webhook backlog",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Queue processing delay",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Stalled webhook partition consumer",
+        "evidence": [
+          "INC-SIM003"
+        ],
+        "accuracy": 75.0
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Stalled webhook partition consumer",
+        "evidence": [
+          "INC-SIM003"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 9,
+      "alert": "Webhook TLS handshake failed",
+      "seen_before": false,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Expired or untrusted TLS certificate",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "abstained_correctly",
+        "top": "Expired or untrusted TLS certificate",
+        "evidence": [],
+        "accuracy": 77.8
+      },
+      "hindsight": {
+        "outcome": "abstained_correctly",
+        "top": "Expired or untrusted TLS certificate",
+        "evidence": [],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 10,
+      "alert": "Worker timeout",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Database connection pool saturation",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Settlement worker holds idle connections",
+        "evidence": [
+          "INC-SIM001",
+          "INC-SIM005"
+        ],
+        "accuracy": 80.0
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Settlement worker holds idle connections",
+        "evidence": [
+          "INC-SIM005",
+          "INC-SIM001"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 11,
+      "alert": "Payment throttled",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Provider rate limiting",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Unbounded gateway retries",
+        "evidence": [
+          "INC-SIM002",
+          "INC-SIM006"
+        ],
+        "accuracy": 81.8
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Unbounded gateway retries",
+        "evidence": [
+          "INC-SIM002",
+          "INC-SIM006"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 12,
+      "alert": "Delivery timeout",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Queue processing delay",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Stalled webhook partition consumer",
+        "evidence": [
+          "INC-SIM003",
+          "INC-SIM008"
+        ],
+        "accuracy": 83.3
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Stalled webhook partition consumer",
+        "evidence": [
+          "INC-SIM003",
+          "INC-SIM008"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 13,
+      "alert": "Partner callbacks rejected",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Expired or untrusted TLS certificate",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Expired partner TLS bundle in the webhook truststore",
+        "evidence": [
+          "INC-SIM009"
+        ],
+        "accuracy": 84.6
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Expired partner TLS bundle in the webhook truststore",
+        "evidence": [
+          "INC-SIM009"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 14,
+      "alert": "Checkout hanging",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Database connection pool saturation",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Settlement worker holds idle connections",
+        "evidence": [
+          "INC-SIM001",
+          "INC-SIM005",
+          "INC-SIM010"
+        ],
+        "accuracy": 85.7
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Settlement worker holds idle connections",
+        "evidence": [
+          "INC-SIM005",
+          "INC-SIM001",
+          "INC-SIM010"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 15,
+      "alert": "Receipt export stalled",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Queue processing delay",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Missing font bundle in the receipt renderer",
+        "evidence": [
+          "INC-SIM004"
+        ],
+        "accuracy": 86.7
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Missing font bundle in the receipt renderer",
+        "evidence": [
+          "INC-SIM004"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 16,
+      "alert": "Provider throttling",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Provider rate limiting",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Unbounded gateway retries",
+        "evidence": [
+          "INC-SIM006",
+          "INC-SIM002",
+          "INC-SIM011"
+        ],
+        "accuracy": 87.5
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Unbounded gateway retries",
+        "evidence": [
+          "INC-SIM002",
+          "INC-SIM006",
+          "INC-SIM011"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 17,
+      "alert": "Queue backlog",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Queue processing delay",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Stalled webhook partition consumer",
+        "evidence": [
+          "INC-SIM008",
+          "INC-SIM003",
+          "INC-SIM012"
+        ],
+        "accuracy": 88.2
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Stalled webhook partition consumer",
+        "evidence": [
+          "INC-SIM008",
+          "INC-SIM003",
+          "INC-SIM012"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 18,
+      "alert": "Webhook certificate error",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Expired or untrusted TLS certificate",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Expired partner TLS bundle in the webhook truststore",
+        "evidence": [
+          "INC-SIM009",
+          "INC-SIM013"
+        ],
+        "accuracy": 88.9
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Expired partner TLS bundle in the webhook truststore",
+        "evidence": [
+          "INC-SIM009",
+          "INC-SIM013"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 19,
+      "alert": "Checkout delayed",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Database connection pool saturation",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Settlement worker holds idle connections",
+        "evidence": [
+          "INC-SIM010",
+          "INC-SIM014",
+          "INC-SIM001"
+        ],
+        "accuracy": 89.5
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Settlement worker holds idle connections",
+        "evidence": [
+          "INC-SIM005",
+          "INC-SIM014",
+          "INC-SIM001",
+          "INC-SIM010"
+        ],
+        "accuracy": 100.0
+      }
+    },
+    {
+      "step": 20,
+      "alert": "Gateway failures",
+      "seen_before": true,
+      "no_memory": {
+        "outcome": "confident_wrong",
+        "top": "Provider rate limiting",
+        "evidence": [],
+        "accuracy": 0.0
+      },
+      "keyword_rag": {
+        "outcome": "correct",
+        "top": "Unbounded gateway retries",
+        "evidence": [
+          "INC-SIM006",
+          "INC-SIM002",
+          "INC-SIM016"
+        ],
+        "accuracy": 90.0
+      },
+      "hindsight": {
+        "outcome": "correct",
+        "top": "Unbounded gateway retries",
+        "evidence": [
+          "INC-SIM002",
+          "INC-SIM006",
+          "INC-SIM016",
+          "INC-SIM011"
+        ],
+        "accuracy": 100.0
+      }
+    }
+  ],
+  "note": "Measured through live Hindsight on a fresh bank. 'Correct' on a first sighting means escalating; on a repeat it means naming the approved cause. No time-to-resolve figures are modeled."
+}

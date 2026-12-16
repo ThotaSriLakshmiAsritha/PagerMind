@@ -4,6 +4,7 @@ import logging
 import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from typing import Literal
 from hashlib import sha256
 
 from fastapi import FastAPI, HTTPException
@@ -266,8 +267,8 @@ async def trigger_reflection():
 
 
 @app.get("/api/evaluation")
-async def evaluation():
-    return await evaluate()
+async def evaluation(set: Literal["main", "heldout"] = "main"):
+    return await evaluate(set_name=set)
 
 
 @app.get("/api/evaluation/learning-curve")

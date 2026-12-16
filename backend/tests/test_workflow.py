@@ -156,3 +156,12 @@ def test_failed_fix_warning_surfaces(provider):
     memory = client.post("/api/analyze", json=sample).json()["memory"]
     assert any("INC-104" in w for w in memory["failed_fix_warnings"])
     assert memory["evidence_tier"] in ("verified_repeat", "similar_precedent")
+
+
+def test_heldout_set_runs_separately(provider):
+    data = client.get("/api/evaluation?set=heldout").json()
+    assert data["set"] == "heldout" and data["error"] is None
+    assert data["kinds"] == {"reworded": 13, "negative": 3}
+    fam = data["systems"]["no_memory"]["family"]
+    assert fam["total"] == 15 and fam["ci95"] is not None
+    assert client.get("/api/evaluation?set=bogus").status_code == 422

@@ -13,7 +13,7 @@ from collections import Counter
 from statistics import median
 from uuid import uuid4
 
-from .eval_dataset import CASES, CURVE, EVAL_SEEDS
+from .eval_dataset import CURVE, EVAL_SEEDS, case_set
 from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
 from .models import Alert, Incident, Result
@@ -126,7 +126,9 @@ async def _drop(memory):
         await memory.close()
 
 
-async def evaluate(memory_factory=None, triage: GroqTriage | None = None):
+async def evaluate(memory_factory=None, triage: GroqTriage | None = None, set_name: str = "main"):
+    """set_name: "main" (thresholds were tuned on it) or "heldout" (never tuned on)."""
+    cases = case_set(set_name)
     memory_factory = memory_factory or Memory
     triage = triage or GroqTriage()
     try:
@@ -134,11 +136,11 @@ async def evaluate(memory_factory=None, triage: GroqTriage | None = None):
         for record in EVAL_SEEDS:
             await memory.retain(record)
     except MemoryErrorResponse as exc:
-        return {"error": str(exc), "cases": [], "systems": None, "bank_id": None}
+        return {"set": set_name, "error": str(exc), "cases": [], "systems": None, "bank_id": None}
 
     rows, error = [], None
     try:
-        for case in CASES:
+        for case in cases:
             alert = Alert(alert=case.alert, logs=case.logs)
             text = alert.alert + "\n" + alert.logs
             row = {"kind": case.kind, "alert": case.alert, "expected": case.expected}
@@ -169,11 +171,12 @@ async def evaluate(memory_factory=None, triage: GroqTriage | None = None):
             for name in SYSTEMS
         }
     return {
+        "set": set_name,
         "bank_id": bank,
         "error": error,
         "cases": rows,
         "systems": systems,
-        "kinds": dict(Counter(c.kind for c in CASES)),
+        "kinds": dict(Counter(c.kind for c in cases)),
     }
 
 
@@ -237,6 +240,10 @@ async def evaluate_learning_curve(memory_factory=None):
             "abstained": c["abstained"],
             "confident_wrong": c["confident_wrong"],
             "final_accuracy": steps[-1][name]["accuracy"] if steps else 0,
+            "right": c["correct"] + c["abstained_correctly"],
+            "total": len(steps),
+            "ci95": wilson(c["correct"] + c["abstained_correctly"], len(steps)),
+            "confident_wrong_ci95": wilson(c["confident_wrong"], len(steps)),
         }
 
     return {
