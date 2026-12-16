@@ -56,12 +56,22 @@ If recall fails, memory is null and error is a string. A baseline-only call retu
 
 Success returns the generated document ID, for example `{"retained":true,"incident_id":"INC-A123456789"}`. An optional failed_fix records an unsuccessful attempt. Approval must be a JSON boolean. False returns 403. A provider error returns 503. After a timeout, check the bank before retrying the same payload.
 
+## POST /api/analyze — new result fields
+
+Each result also has `evidence_tier` (`generic`, `verified_repeat`, `similar_precedent`, `novel`, `conflict`), `families`, `failed_fix_warnings` (one line per recorded failed fix) and `warnings`. Evidence records carry `similarity` (Hindsight semantic score) when recalled live. The query sent to Hindsight is the normalized alert and logs. Reflect is no longer called inline.
+
+## POST /api/analyze/reflect
+
+Body: `{alert, logs}`. Returns `{reflect_summary, warning}`. Only produces text when the Hindsight server has an LLM configured. The UI calls it after the cards render.
+
+## POST /api/resolutions — optional fields
+
+`cause_key` (`^[a-z0-9_]{3,60}$`) groups reworded causes for conflict detection. `supersedes` (`INC-…`) retires an older record. IDs come from the normalized alert, logs and cause, so re-approving the same failure with different notes keeps one ID. The same fields are accepted as edits on `POST /api/memory/{id}/approve`.
+
 ## GET /api/evaluation
 
-Returns simulated, cases, error and both mode summaries. Example of one summary follows.
+Creates a fresh `pm-eval-*` bank, seeds it, runs 24 cases through three systems and deletes the bank. Returns `bank_id`, `error`, `kinds`, `cases` (each with `no_memory`, `keyword_rag`, `hindsight` measurements: top, outcome, tier, evidence, engine, ms) and `systems` (per system: `top_cause`, `recall_at_3`, `family`, `escalation`, `confident_wrong` as `{passed,total,ci95}`, plus `latency_ms`). `systems` is null if Hindsight fails. This endpoint can incur Groq usage. See [metrics](EVALUATION.md).
 
-```json
-{"correct":{"passed":6,"total":6},"hit":{"passed":6,"total":6},"routing":{"passed":8,"total":8}}
-```
+## GET /api/evaluation/learning-curve
 
-Each case contains alert, expected, baseline and optionally memory. Each measurement includes engine, model and fallback_reason. Aggregates include all returned engines. A failed recall makes the aggregate memory null and removes partial memory rows. This endpoint can incur Groq usage. See [metrics](EVALUATION.md).
+Replays 20 incidents through a fresh `pm-curve-*` bank. Returns `systems` (correct, abstained_correctly, abstained, confident_wrong, final_accuracy) and per-step outcomes. No time-to-resolve figures.

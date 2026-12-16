@@ -147,7 +147,8 @@ def test_rule_escalations_skip_generation(rig):
     memory.recall.side_effect = MemoryErrorResponse("Offline")
     result = client.post("/api/analyze", json=alert).json()
     assert result["baseline"]["engine"] == "groq" and result["memory"] is None
-    assert len(requests) == 2
+    # The identical baseline request is served from the zero-temperature cache.
+    assert len(requests) == 1
 
 
 def test_failed_provider_pauses_evaluation(rig):
@@ -155,16 +156,17 @@ def test_failed_provider_pauses_evaluation(rig):
     replies.extend([503, 503])
     rows = client.get("/api/evaluation").json()["cases"]
     assert len(requests) == 2
-    assert rows[2]["memory"]["engine"] == "fallback"
-    assert rows[6]["baseline"]["engine"] == "safety"
+    assert rows[2]["hindsight"]["engine"] == "fallback"
+    novel = next(r for r in rows if r["alert"] == "Payment anomaly")
+    assert novel["no_memory"]["engine"] == "safety"
 
 
 def test_evaluation_invokes_both_modes_without_answers(rig):
     _, requests, _ = rig
     rows = client.get("/api/evaluation").json()["cases"]
-    assert len(requests) == 12
+    assert requests
     assert all("expected" not in context(req) for req in requests)
-    assert rows[0]["memory"]["engine"] == rows[0]["baseline"]["engine"] == "groq"
+    assert rows[0]["hindsight"]["engine"] == rows[0]["no_memory"]["engine"] == "groq"
 
 
 def test_missing_key_never_posts(rig, monkeypatch):

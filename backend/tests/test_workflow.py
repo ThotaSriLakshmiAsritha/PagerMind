@@ -4,7 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app import main
-from backend.app.evaluation import metrics
+from backend.app.evaluation import summarize, wilson
+from backend.app.text import normalize_log_template
 from backend.app.hindsight_adapter import MemoryErrorResponse
 from backend.app.synthetic_data import ALERTS, SEEDS
 
@@ -57,7 +58,9 @@ def test_baseline_isolated(provider):
 
 def test_supporting_records_only(provider):
     data = client.post("/api/analyze", json=sample).json()
-    provider.recall.assert_awaited_once_with(sample["alert"] + "\n" + sample["logs"])
+    provider.recall.assert_awaited_once_with(
+        normalize_log_template(sample["alert"] + "\n" + sample["logs"])
+    )
     memory = data["memory"]
     assert memory["hypotheses"][0] == SEEDS[0].root_cause
     assert data["baseline"]["hypotheses"][0] != memory["hypotheses"][0]
@@ -73,7 +76,11 @@ def test_unavailable(provider):
     result = client.post("/api/analyze", json=sample).json()
     assert result["error"] and result["memory"] is None and result["baseline"]
     assert client.post("/api/resolutions", json=review).status_code == 503
-    assert client.get("/api/evaluation").json()["memory"] is None
+    from backend.app import evaluation
+    from backend.tests.conftest import FakeMemory
+
+    evaluation.Memory = lambda bank_id: FakeMemory(bank_id, fail=True)
+    assert client.get("/api/evaluation").json()["systems"] is None
 
 
 def test_empty_bank_and_conflicting_history(provider):
@@ -108,10 +115,44 @@ def test_approval_then_repeat(provider):
 
 def test_metrics(provider):
     data = client.get("/api/evaluation").json()
-    assert data["simulated"] and len(data["cases"]) == 8
-    assert data["memory"]["hit"] == {"passed": 6, "total": 6}
-    assert data["baseline"]["routing"] == {"passed": 8, "total": 8}
-    assert metrics([{"hit": None, "correct": False, "routing": True}])["hit"] == {
-        "passed": 0,
-        "total": 0,
-    }
+    assert data["error"] is None and len(data["cases"]) >= 20
+    systems = data["systems"]
+    assert set(systems) == {"no_memory", "keyword_rag", "hindsight"}
+    # Every memory system must beat no memory on exact causes and never be confidently wrong.
+    assert systems["no_memory"]["top_cause"]["passed"] == 0
+    for name in ("keyword_rag", "hindsight"):
+        assert systems[name]["top_cause"]["passed"] >= 10
+        assert systems[name]["confident_wrong"]["passed"] == 0
+    assert data["bank_id"].startswith("pm-eval-")
+    assert wilson(0, 0) is None and wilson(5, 5)[1] == 100
+    assert summarize([])["latency_ms"]["p50"] is None
+
+
+def test_learning_curve_is_measured_not_modeled(provider):
+    curve = client.get("/api/evaluation/learning-curve").json()
+    assert curve["error"] is None and curve["total_incidents"] == 20
+    assert "mttr" not in str(curve).lower()
+    first = curve["steps"][0]
+    assert first["seen_before"] is False and first["hindsight"]["evidence"] == []
+    assert curve["systems"]["hindsight"]["final_accuracy"] > curve["systems"]["no_memory"]["final_accuracy"]
+
+
+def test_same_failure_reworded_keeps_one_id():
+    a = main.incident_id("Batch delay", "12:00:01 orange batch clock skew", "Clock drift")
+    b = main.incident_id("Batch delay", "13:45:09 orange batch clock skew", "clock drift ")
+    assert a == b
+
+
+def test_tls_alert_is_not_a_queue_problem():
+    from backend.app.models import Alert
+    from backend.app.service import diagnose
+
+    result = diagnose(Alert(alert="Webhook TLS handshake failed", logs="tls verify failed partner webhook endpoint"))
+    assert result.families == ["tls"]
+    assert "Expired or untrusted TLS certificate" in result.hypotheses
+
+
+def test_failed_fix_warning_surfaces(provider):
+    memory = client.post("/api/analyze", json=sample).json()["memory"]
+    assert any("INC-104" in w for w in memory["failed_fix_warnings"])
+    assert memory["evidence_tier"] in ("verified_repeat", "similar_precedent")

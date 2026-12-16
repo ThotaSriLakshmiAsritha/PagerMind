@@ -63,9 +63,10 @@ _known_cycle = cycle(KNOWN_TEMPLATES)
 _novel_cycle = cycle(NOVEL_TEMPLATES)
 
 
-def emit_alert(*, novel: bool = False) -> StreamAlert:
+def emit_alert(*, novel: bool = False, cycles=None) -> StreamAlert:
     """Create a single timestamped synthetic StreamAlert."""
-    template = next(_novel_cycle if novel else _known_cycle)
+    known, fresh = cycles or (_known_cycle, _novel_cycle)
+    template = next(fresh if novel else known)
     now = datetime.now(UTC)
     ts = now.strftime("%H:%M:%S")
     return StreamAlert(
@@ -79,9 +80,11 @@ def emit_alert(*, novel: bool = False) -> StreamAlert:
 
 
 async def alert_stream(interval_seconds: float = 4.0, max_events: int = 25):
-    """Yield SSE-formatted synthetic alerts on an asyncio timer."""
+    """Yield SSE-formatted synthetic alerts on an asyncio timer.
+    Each connection gets its own position in the templates."""
+    cycles = (cycle(KNOWN_TEMPLATES), cycle(NOVEL_TEMPLATES))
     for idx in range(max_events):
         # Emit a novel alert every 4th event so escalation -> learning -> recall is observable
-        alert = emit_alert(novel=(idx % 4 == 3))
+        alert = emit_alert(novel=(idx % 4 == 3), cycles=cycles)
         yield f"event: alert\ndata: {alert.model_dump_json()}\n\n"
         await asyncio.sleep(interval_seconds)

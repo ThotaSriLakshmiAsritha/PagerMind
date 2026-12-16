@@ -1,350 +1,252 @@
-from datetime import UTC, datetime
-from typing import NamedTuple
+"""Reproducible evaluation: a fresh Hindsight bank per run, three systems that
+differ only in their retriever, and no hard-coded time savings.
 
+B0 no memory      diagnose() with no records
+B1 keyword RAG    BM25 over the same approved incidents, offline keyword rule
+H  Hindsight      semantic recall from a fresh bank, scored thresholds
+All three use the same policy, the same Groq ranking and the same safety rules.
+"""
+
+import math
+import time
+from collections import Counter
+from statistics import median
+from uuid import uuid4
+
+from .eval_dataset import CASES, CURVE, EVAL_SEEDS
 from .groq_adapter import GroqTriage
-from .models import (
-    Alert,
-    Incident,
-    LearningCurveReport,
-    LearningCurveStep,
-)
-from .service import compare, diagnose
+from .hindsight_adapter import Memory, MemoryErrorResponse
+from .models import Alert, Incident, Result
+from .service import diagnose, terms
+from .text import normalize_log_template
+
+SYSTEMS = ("no_memory", "keyword_rag", "hindsight")
 
 
-class Case(NamedTuple):
-    alert: str
-    logs: str
-    expected: str | None
-    evidence_ids: tuple[str, ...]
+# --- keyword RAG baseline ---------------------------------------------------
 
 
-POOL = "Settlement worker holds idle connections"
-RETRY = "Unbounded gateway retries"
-QUEUE = "Stalled webhook partition consumer"
-CASES = [
-    Case(
-        "Checkout delayed",
-        "db_pool full during settlement",
-        POOL,
-        ("INC-104", "INC-097"),
-    ),
-    Case(
-        "Worker timeout",
-        "acquire failed at settlement worker",
-        POOL,
-        ("INC-104", "INC-097"),
-    ),
-    Case("Gateway failures", "provider 429 and retry burst", RETRY, ("INC-088",)),
-    Case(
-        "Payment throttled",
-        "gateway quota consumed by retry traffic",
-        RETRY,
-        ("INC-088",),
-    ),
-    Case("Queue backlog", "webhook consumer lag rising", QUEUE, ("INC-081",)),
-    Case("Delivery timeout", "stalled partition for webhook", QUEUE, ("INC-081",)),
-    Case("Payment anomaly", "trace missing", None, ()),
-    Case("Mixed symptoms", "webhook lag with db_pool timeout", None, ()),
-]
+def bm25(query: str, corpus: list[Incident], k: int = 3) -> list[Incident]:
+    docs = [list(terms(r.alert + " " + r.logs)) for r in corpus]
+    if not docs:
+        return []
+    avg = sum(map(len, docs)) / len(docs)
+    df = Counter(t for d in docs for t in set(d))
+    q = terms(query)
+    scored = []
+    for record, doc in zip(corpus, docs):
+        tf = Counter(doc)
+        score = 0.0
+        for t in q & set(doc):
+            idf = math.log(1 + (len(docs) - df[t] + 0.5) / (df[t] + 0.5))
+            score += idf * tf[t] * 2.2 / (tf[t] + 1.2 * (0.25 + 0.75 * len(doc) / avg))
+        if score > 0:
+            scored.append((score, record))
+    scored.sort(key=lambda x: -x[0])
+    return [r for _, r in scored[:k]]
 
 
-def measure(case, result):
-    ids = [record.incident_id for record in result.evidence]
+# --- scoring ------------------------------------------------------------------
+
+
+def wilson(passed: int, total: int) -> list[float] | None:
+    if not total:
+        return None
+    z, p = 1.96, passed / total
+    centre = (p + z * z / (2 * total)) / (1 + z * z / total)
+    half = z * math.sqrt(p * (1 - p) / total + z * z / (4 * total * total)) / (1 + z * z / total)
+    return [round(max(0, centre - half) * 100), round(min(1, centre + half) * 100)]
+
+
+def outcome(result: Result, expected: str | None) -> str:
     top = next(iter(result.hypotheses), None)
+    if result.escalation:
+        return "abstained_correctly" if expected is None else "abstained"
+    if expected is not None and top == expected:
+        return "correct"
+    return "confident_wrong"
+
+
+def measure(case, result: Result, ms: float) -> dict:
+    ids = [r.incident_id for r in result.evidence]
     return {
-        "top": top,
+        "top": next(iter(result.hypotheses), None),
         "engine": result.engine,
         "model": result.model,
         "fallback_reason": result.fallback_reason,
+        "tier": result.evidence_tier,
+        "family": result.families[0] if result.families else None,
         "evidence": ids,
         "escalated": result.escalation,
-        "correct": top == case.expected if case.expected else None,
-        "hit": bool(set(ids).intersection(case.evidence_ids))
-        if case.evidence_ids
-        else None,
-        "routing": result.escalation == (case.expected is None),
+        "outcome": outcome(result, case.expected),
+        "recall3": bool(set(ids[:3]) & set(case.ids)) if case.ids else None,
+        "family_ok": (result.families[:1] == [case.family]) if case.family else None,
+        "warned_failed_fix": bool(result.failed_fix_warnings),
+        "ms": round(ms, 1),
     }
 
 
-def metrics(rows):
-    def ratio(key):
-        values = [r[key] for r in rows if r[key] is not None]
-        return {"passed": sum(values), "total": len(values)}
+def summarize(rows: list[dict]) -> dict:
+    def ratio(values):
+        values = [v for v in values if v is not None]
+        passed, total = sum(values), len(values)
+        return {"passed": passed, "total": total, "ci95": wilson(passed, total)}
 
-    return {key: ratio(key) for key in ("correct", "hit", "routing")}
-
-
-async def evaluate(memory):
-    triage = GroqTriage()
-    rows = []
-    error = None
-    for case in CASES:
-        alert = Alert(alert=case.alert, logs=case.logs)
-        baseline, recalled, failure = await compare(
-            alert, memory, triage, baseline_only=bool(error)
-        )
-        error = error or failure
-        row = {
-            "alert": case.alert,
-            "expected": case.expected,
-            "baseline": measure(case, baseline),
-        }
-        if recalled is not None:
-            row["memory"] = measure(case, recalled)
-        rows.append(row)
-    if error:
-        for row in rows:
-            row.pop("memory", None)
+    with_answer = [r for r in rows if r["_expected"] is not None]
+    times = sorted(r["ms"] for r in rows)
     return {
-        "simulated": True,
-        "cases": rows,
-        "error": error,
-        "baseline": metrics([r["baseline"] for r in rows]),
-        "memory": None if error else metrics([r["memory"] for r in rows]),
+        "top_cause": ratio([r["outcome"] == "correct" for r in with_answer]),
+        "recall_at_3": ratio([r["recall3"] for r in rows]),
+        "family": ratio([r["family_ok"] for r in rows]),
+        "escalation": ratio([r["escalated"] == (r["_expected"] is None) for r in rows]),
+        "confident_wrong": ratio([r["outcome"] == "confident_wrong" for r in rows]),
+        "latency_ms": {
+            "p50": round(median(times), 1) if times else None,
+            "p95": round(times[min(len(times) - 1, int(len(times) * 0.95))], 1) if times else None,
+        },
     }
 
 
-class CurveScenario(NamedTuple):
-    alert: str
-    logs: str
-    family: str
-    expected_cause: str
-    resolution: str
-    failed_fix: str | None = None
+async def _timed(coro):
+    start = time.perf_counter()
+    result = await coro
+    return result, (time.perf_counter() - start) * 1000
 
 
-RECEIPT_CAUSE = "Missing font bundle in the receipt renderer"
-TLS_CAUSE = "Expired webhook partner TLS bundle"
-
-LEARNING_CURVE_CASES: list[CurveScenario] = [
-    CurveScenario(
-        "Checkout latency spike",
-        "db_pool acquire timeout active 50/50 worker=settlement",
-        "db_pool",
-        POOL,
-        "Released idle settlement leases and reset the pool.",
-        "Flushing the checkout cache had no effect.",
-    ),
-    CurveScenario(
-        "Gateway requests throttled",
-        "gateway retry burst HTTP 429 provider quota exceeded",
-        "gateway_429",
-        RETRY,
-        "Restored the retry limit and backoff policy.",
-        "Raising gateway client timeout increased 429 bursts.",
-    ),
-    CurveScenario(
-        "Webhook delivery delayed",
-        "webhook queue lag 180s consumer stalled partition=3",
-        "webhook_lag",
-        QUEUE,
-        "Restored the consumer assignment for the blocked partition.",
-    ),
-    CurveScenario(
-        "Receipt export delayed",
-        "receipt renderer waiting for font bundle export stalled",
-        "receipt_renderer",
-        RECEIPT_CAUSE,
-        "Restored the missing font bundle and verified delivery.",
-        "Retrying the export left the renderer waiting.",
-    ),
-    CurveScenario(
-        "Checkout DB pool exhausted",
-        "db_pool acquire timeout active 50/50 settlement worker",
-        "db_pool",
-        POOL,
-        "Released idle settlement leases and reset the pool.",
-        "Flushing the checkout cache had no effect.",
-    ),
-    CurveScenario(
-        "Gateway quota exceeded",
-        "gateway retry burst HTTP 429 provider quota",
-        "gateway_429",
-        RETRY,
-        "Restored the retry limit and backoff policy.",
-    ),
-    CurveScenario(
-        "Receipt export delayed",
-        "receipt renderer waiting for font bundle export stalled",
-        "receipt_renderer",
-        RECEIPT_CAUSE,
-        "Restored the missing font bundle and verified delivery.",
-        "Retrying the export left the renderer waiting.",
-    ),
-    CurveScenario(
-        "Webhook backlog",
-        "webhook queue lag consumer stalled partition",
-        "webhook_lag",
-        QUEUE,
-        "Restored the consumer assignment for the blocked partition.",
-    ),
-    CurveScenario(
-        "Webhook TLS handshake failed",
-        "tls verify failed partner webhook truststore expired",
-        "tls_cert",
-        TLS_CAUSE,
-        "Rotated the partner TLS CA bundle in the webhook truststore.",
-        "Restarting webhook pods did not renew the truststore.",
-    ),
-    CurveScenario(
-        "Worker timeout",
-        "acquire failed at settlement worker db_pool active 48/48",
-        "db_pool",
-        POOL,
-        "Fixed the lease cleanup path in the settlement worker.",
-        "Adding checkout replicas increased pool contention.",
-    ),
-    CurveScenario(
-        "Payment throttled",
-        "gateway quota consumed by retry traffic HTTP 429",
-        "gateway_429",
-        RETRY,
-        "Restored the retry limit and backoff policy.",
-    ),
-    CurveScenario(
-        "Delivery timeout",
-        "stalled partition for webhook consumer lag rising",
-        "webhook_lag",
-        QUEUE,
-        "Restored the consumer assignment for the blocked partition.",
-    ),
-    CurveScenario(
-        "Webhook TLS handshake failed",
-        "tls verify failed partner webhook truststore expired",
-        "tls_cert",
-        TLS_CAUSE,
-        "Rotated the partner TLS CA bundle in the webhook truststore.",
-        "Restarting webhook pods did not renew the truststore.",
-    ),
-    CurveScenario(
-        "Checkout latency during settlement",
-        "settlement worker db_pool acquire timeout active 48/48",
-        "db_pool",
-        POOL,
-        "Released idle settlement leases and reset the pool.",
-    ),
-    CurveScenario(
-        "Receipt export delayed",
-        "receipt renderer waiting for font bundle export stalled",
-        "receipt_renderer",
-        RECEIPT_CAUSE,
-        "Restored the missing font bundle and verified delivery.",
-    ),
-    CurveScenario(
-        "Gateway failures",
-        "provider 429 and gateway retry burst",
-        "gateway_429",
-        RETRY,
-        "Restored the retry limit and backoff policy.",
-    ),
-    CurveScenario(
-        "Queue backlog",
-        "webhook consumer lag rising partition stalled",
-        "webhook_lag",
-        QUEUE,
-        "Restored the consumer assignment for the blocked partition.",
-    ),
-    CurveScenario(
-        "Webhook TLS handshake failed",
-        "tls verify failed partner webhook truststore expired",
-        "tls_cert",
-        TLS_CAUSE,
-        "Rotated the partner TLS CA bundle in the webhook truststore.",
-    ),
-    CurveScenario(
-        "Checkout delayed",
-        "db_pool full during settlement worker leases",
-        "db_pool",
-        POOL,
-        "Released idle settlement leases and reset the pool.",
-    ),
-    CurveScenario(
-        "Payment throttled",
-        "gateway quota exceeded retry burst HTTP 429",
-        "gateway_429",
-        RETRY,
-        "Restored the retry limit and backoff policy.",
-    ),
-]
+async def _fresh_bank(memory_factory, prefix: str):
+    memory = memory_factory(f"{prefix}-{uuid4().hex[:8]}")
+    await memory.configure_bank()
+    return memory
 
 
-def evaluate_learning_curve() -> LearningCurveReport:
-    """Simulate 20 sequential incidents starting from an empty bank to measure MTTR & accuracy learning."""
-    bank: list[Incident] = []
-    steps: list[LearningCurveStep] = []
-    base_hits = 0
-    mem_hits = 0
-    today = datetime.now(UTC).date().isoformat()
+async def _drop(memory):
+    try:
+        await memory.delete_bank()
+    finally:
+        await memory.close()
 
-    for idx, scenario in enumerate(LEARNING_CURVE_CASES, start=1):
-        alert = Alert(alert=scenario.alert, logs=scenario.logs)
-        base_res = diagnose(alert, None)
-        mem_res = diagnose(alert, list(bank))
 
-        base_top = next(iter(base_res.hypotheses), None)
-        mem_top = next(iter(mem_res.hypotheses), None)
-        base_correct = base_top == scenario.expected_cause
-        mem_correct = mem_top == scenario.expected_cause and not mem_res.escalation
-        avoided_failed = any(r.failed_fix for r in mem_res.evidence)
+async def evaluate(memory_factory=None, triage: GroqTriage | None = None):
+    memory_factory = memory_factory or Memory
+    triage = triage or GroqTriage()
+    try:
+        memory = await _fresh_bank(memory_factory, "pm-eval")
+        for record in EVAL_SEEDS:
+            await memory.retain(record)
+    except MemoryErrorResponse as exc:
+        return {"error": str(exc), "cases": [], "systems": None, "bank_id": None}
 
-        if base_correct:
-            base_hits += 1
-        if mem_correct:
-            mem_hits += 1
+    rows, error = [], None
+    try:
+        for case in CASES:
+            alert = Alert(alert=case.alert, logs=case.logs)
+            text = alert.alert + "\n" + alert.logs
+            row = {"kind": case.kind, "alert": case.alert, "expected": case.expected}
+            res, ms = await _timed(triage.rank(alert, diagnose(alert)))
+            row["no_memory"] = measure(case, res, ms)
+            res, ms = await _timed(triage.rank(alert, diagnose(alert, bm25(text, EVAL_SEEDS))))
+            row["keyword_rag"] = measure(case, res, ms)
 
-        # Simulated MTTR model: escalation ~32m, generic family differential ~24m,
-        # exact memory-backed match ~10m (or ~8m when a documented failed_fix saves a dead end).
-        baseline_mttr = 32.0 if base_res.escalation else 24.0
-        if mem_correct:
-            memory_mttr = 8.0 if avoided_failed else 10.5
-        elif mem_res.escalation:
-            memory_mttr = 32.0
-        else:
-            memory_mttr = 24.0
+            async def recall_and_rank():
+                records = await memory.recall(normalize_log_template(text))
+                return await triage.rank(alert, diagnose(alert, records))
 
-        observations = len({r.root_cause for r in bank})
-        steps.append(
-            LearningCurveStep(
-                step=idx,
-                alert=scenario.alert,
-                family=scenario.family,
-                recalled_count=len(mem_res.evidence),
-                baseline_correct=base_correct,
-                memory_correct=mem_correct,
-                baseline_mttr=baseline_mttr,
-                memory_mttr=memory_mttr,
-                avoided_failed_fix=avoided_failed,
-                baseline_accuracy=round((base_hits / idx) * 100, 1),
-                memory_accuracy=round((mem_hits / idx) * 100, 1),
-                mental_model_observations=observations,
-            )
-        )
+            try:
+                res, ms = await _timed(recall_and_rank())
+                row["hindsight"] = measure(case, res, ms)
+            except MemoryErrorResponse as exc:
+                error = str(exc)
+                break
+            rows.append(row)
+    finally:
+        bank = memory.bank
+        await _drop(memory)
 
-        # Retain resolved outcome into the progressive bank for subsequent incidents
-        bank.append(
-            Incident(
+    systems = None
+    if not error:
+        systems = {
+            name: summarize([{**r[name], "_expected": r["expected"]} for r in rows])
+            for name in SYSTEMS
+        }
+    return {
+        "bank_id": bank,
+        "error": error,
+        "cases": rows,
+        "systems": systems,
+        "kinds": dict(Counter(c.kind for c in CASES)),
+    }
+
+
+async def evaluate_learning_curve(memory_factory=None):
+    memory_factory = memory_factory or Memory
+    """Twenty incidents in order through real Hindsight, starting from an empty bank.
+    Each system answers before the human-approved outcome is retained."""
+    try:
+        memory = await _fresh_bank(memory_factory, "pm-curve")
+    except MemoryErrorResponse as exc:
+        return {"error": str(exc), "steps": []}
+    corpus: list[Incident] = []
+    steps = []
+    hits = Counter()
+    try:
+        for idx, sc in enumerate(CURVE, start=1):
+            alert = Alert(alert=sc.alert, logs=sc.logs)
+            text = alert.alert + "\n" + alert.logs
+            seen_before = any(r.root_cause == sc.expected_cause for r in corpus)
+            results = {
+                "no_memory": diagnose(alert),
+                "keyword_rag": diagnose(alert, bm25(text, corpus)),
+                "hindsight": diagnose(
+                    alert, await memory.recall(normalize_log_template(text))
+                ),
+            }
+            step = {"step": idx, "alert": sc.alert, "seen_before": seen_before}
+            for name, res in results.items():
+                out = outcome(res, sc.expected_cause if seen_before else None)
+                if out in ("correct", "abstained_correctly"):
+                    hits[name] += 1
+                step[name] = {
+                    "outcome": out,
+                    "top": next(iter(res.hypotheses), None),
+                    "evidence": [r.incident_id for r in res.evidence],
+                    "accuracy": round(hits[name] / idx * 100, 1),
+                }
+            steps.append(step)
+            record = Incident(
                 incident_id=f"INC-SIM{idx:03d}",
-                alert=scenario.alert,
-                logs=scenario.logs,
-                root_cause=scenario.expected_cause,
-                resolution=scenario.resolution,
-                failed_fix=scenario.failed_fix,
+                alert=sc.alert,
+                logs=sc.logs,
+                root_cause=sc.expected_cause,
+                resolution=sc.resolution,
+                failed_fix=sc.failed_fix,
                 source="review",
-                date=today,
+                date=time.strftime("%Y-%m-%d"),
             )
-        )
+            await memory.retain(record)
+            corpus.append(record)
+    except MemoryErrorResponse as exc:
+        return {"error": str(exc), "steps": steps}
+    finally:
+        await _drop(memory)
 
-    total = len(steps)
-    base_avg = round(sum(s.baseline_mttr for s in steps) / total, 1)
-    mem_avg = round(sum(s.memory_mttr for s in steps) / total, 1)
-    reduction = round(((base_avg - mem_avg) / base_avg) * 100, 1) if base_avg else 0.0
+    def tally(name):
+        c = Counter(s[name]["outcome"] for s in steps)
+        return {
+            "correct": c["correct"],
+            "abstained_correctly": c["abstained_correctly"],
+            "abstained": c["abstained"],
+            "confident_wrong": c["confident_wrong"],
+            "final_accuracy": steps[-1][name]["accuracy"] if steps else 0,
+        }
 
-    return LearningCurveReport(
-        total_incidents=total,
-        baseline_avg_mttr=base_avg,
-        memory_avg_mttr=mem_avg,
-        mttr_reduction_pct=reduction,
-        baseline_final_accuracy=steps[-1].baseline_accuracy,
-        memory_final_accuracy=steps[-1].memory_accuracy,
-        steps=steps,
-    )
+    return {
+        "error": None,
+        "total_incidents": len(steps),
+        "systems": {name: tally(name) for name in SYSTEMS},
+        "steps": steps,
+        "note": (
+            "Measured through live Hindsight on a fresh bank. 'Correct' on a first "
+            "sighting means escalating; on a repeat it means naming the approved cause. "
+            "No time-to-resolve figures are modeled."
+        ),
+    }

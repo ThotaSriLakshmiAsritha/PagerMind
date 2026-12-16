@@ -1172,3 +1172,85 @@ form small {
     flex-wrap: wrap;
   }
 }
+
+/* Failed-fix banner, evidence tier and family badges */
+.deadEnd {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+}
+.deadEnd div {
+  display: grid;
+  gap: 2px;
+}
+.deadEnd span {
+  font-size: 13px;
+}
+.badgeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tier {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef0f5;
+  color: #3b4256;
+}
+.tier.verified_repeat {
+  background: #dcfce7;
+  color: #166534;
+}
+.tier.similar_precedent {
+  background: #fef3c7;
+  color: #92400e;
+}
+.tier.novel,
+.tier.conflict {
+  background: #e2e8f0;
+  color: #334155;
+}
+.tier.family {
+  background: transparent;
+  border: 1px solid #d5d9e3;
+  font-weight: 500;
+}
+.outcome.correct,
+.outcome.abstained_correctly {
+  color: #166534;
+}
+.outcome.confident_wrong {
+  color: #b91c1c;
+  font-weight: 600;
+}
+.outcome.abstained {
+  color: #92400e;
+}
+.dots {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.dots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  display: inline-block;
+}
+.dots i.correct,
+.dots i.abstained_correctly {
+  background: #16a34a;
+}
+.dots i.abstained {
+  background: #f59e0b;
+}
+.dots i.confident_wrong {
+  background: #dc2626;
+}

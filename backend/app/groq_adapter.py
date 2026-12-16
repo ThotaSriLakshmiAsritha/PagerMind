@@ -1,8 +1,10 @@
 """One stateless Groq completion per eligible result. No tools or conversation history."""
 
 import asyncio
+import hashlib
 import json
 import os
+import time
 
 import httpx2
 from pydantic import BaseModel, ConfigDict
@@ -96,6 +98,49 @@ def validated_result(data, alert: Alert, policy: Result, checks: list[str]) -> R
     )
 
 
+class Breaker:
+    """Process-wide Groq availability. Auth errors stop Groq until restart;
+    rate limits and outages pause it only for a cooldown."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.fatal: str | None = None
+        self.open_until = 0.0
+        self.reason: str | None = None
+
+    def blocked(self) -> str | None:
+        if self.fatal:
+            return self.fatal
+        remaining = self.open_until - time.monotonic()
+        if remaining > 0:
+            return f"{self.reason} (retrying in {int(remaining) + 1}s)"
+        return None
+
+    def trip(self, status: int | None, reason: str, retry_after: str | None = None):
+        if status in (401, 403, 404):
+            self.fatal = reason
+            return
+        try:
+            wait = float(retry_after) if retry_after else 20.0
+        except ValueError:
+            wait = 20.0
+        self.open_until = time.monotonic() + min(max(wait, 1.0), 60.0)
+        self.reason = reason
+
+
+BREAKER = Breaker()
+# Temperature is zero, so identical requests get identical answers: cache them.
+# This keeps the demo deterministic and saves quota.
+_CACHE: dict[str, dict] = {}
+_CACHE_MAX = 256
+
+
+def _cache_key(body: dict) -> str:
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
 class GroqTriage:
     """Bound failures within a comparison or an entire evaluation run."""
 
@@ -108,15 +153,23 @@ class GroqTriage:
     async def rank(self, alert: Alert, policy: Result) -> Result:
         if policy.escalation:
             return policy
-        if self._disabled:
+        disabled = self._disabled or (BREAKER.blocked() if self._key else None)
+        if disabled:
             return policy.model_copy(
-                update={"engine": "fallback", "fallback_reason": self._disabled}
+                update={"engine": "fallback", "fallback_reason": disabled}
             )
         checks = [
             *policy.next_steps,
             "Compare failed and successful request traces.",
             "Review the onset time against dependency latency.",
         ]
+        body = payload(alert, policy, checks)
+        key = _cache_key(body)
+        if key in _CACHE:
+            try:
+                return validated_result(_CACHE[key], alert, policy, checks)
+            except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+                _CACHE.pop(key, None)
         try:
             async with (
                 asyncio.timeout(12),
@@ -127,10 +180,15 @@ class GroqTriage:
                 response = await client.post(
                     ENDPOINT,
                     headers={"Authorization": f"Bearer {self._key}"},
-                    json=payload(alert, policy, checks),
+                    json=body,
                 )
                 response.raise_for_status()
-                return validated_result(response.json(), alert, policy, checks)
+                data = response.json()
+                result = validated_result(data, alert, policy, checks)
+                if len(_CACHE) >= _CACHE_MAX:
+                    _CACHE.pop(next(iter(_CACHE)))
+                _CACHE[key] = data
+                return result
         except (TimeoutError, httpx2.TimeoutException):
             reason = "Groq timed out"
         except httpx2.HTTPStatusError as exc:
@@ -138,6 +196,7 @@ class GroqTriage:
             reason = f"Groq HTTP {status}"
             if status in (401, 403, 404, 429):
                 self._disabled = reason
+                BREAKER.trip(status, reason, exc.response.headers.get("retry-after"))
         except httpx2.HTTPError:
             reason = "Groq connection failed"
         except (ValueError, KeyError, TypeError, IndexError, AttributeError):
@@ -145,6 +204,7 @@ class GroqTriage:
         self._failures += 1
         if self._failures >= 2:
             self._disabled = "Groq paused after repeated errors"
+            BREAKER.trip(None, self._disabled, "15")
         return policy.model_copy(
             update={"engine": "fallback", "fallback_reason": reason}
         )

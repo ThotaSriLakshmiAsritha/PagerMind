@@ -153,38 +153,22 @@ def test_mental_models_hybrid_consolidation_and_native_reflect(isolated_storage)
     assert "Settlement worker" in ref_data["models"][0]["summary"]
 
 
-def test_service_attaches_reflect_summary_when_supported(isolated_storage):
+def test_reflect_is_a_separate_call(isolated_storage):
     backend, _ = isolated_storage
-    backend.supports_reflect = True
     backend.reflect = AsyncMock(
         return_value="INC-104 and INC-097 point to settlement worker idle leases; avoid cache flush."
     )
-    resp = client.post(
-        "/api/analyze",
-        json={
-            "alert": "Checkout latency spike",
-            "logs": "db_pool acquire timeout active 50/50 worker=settlement",
-        },
-    )
-    assert resp.status_code == 200
-    mem = resp.json()["memory"]
-    assert mem["reflect_summary"] == (
-        "INC-104 and INC-097 point to settlement worker idle leases; avoid cache flush."
-    )
-
-
-def test_learning_curve_shows_mttr_and_accuracy_improvement():
-    resp = client.get("/api/evaluation/learning-curve")
-    assert resp.status_code == 200
-    curve = resp.json()
-    assert curve["simulated"] is True
-    assert curve["total_incidents"] == 20
-    assert len(curve["steps"]) == 20
-    assert curve["memory_avg_mttr"] < curve["baseline_avg_mttr"]
-    assert curve["mttr_reduction_pct"] > 40.0
-    assert curve["memory_final_accuracy"] > curve["baseline_final_accuracy"]
-    assert curve["steps"][0]["recalled_count"] == 0
-    assert curve["steps"][-1]["recalled_count"] >= 1
+    body = {
+        "alert": "Checkout latency spike",
+        "logs": "db_pool acquire timeout active 50/50 worker=settlement",
+    }
+    mem = client.post("/api/analyze", json=body).json()["memory"]
+    assert mem["reflect_summary"] is None
+    backend.reflect.assert_not_called()
+    data = client.post("/api/analyze/reflect", json=body).json()
+    assert data["reflect_summary"].startswith("INC-104")
+    backend.reflect.return_value = None
+    assert client.post("/api/analyze/reflect", json=body).json()["warning"]
 
 
 def test_live_alert_stream_emit_and_sse():

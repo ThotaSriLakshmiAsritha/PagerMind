@@ -7,6 +7,9 @@ export type Incident = AlertInput & {
   resolution: string;
   failed_fix: string | null;
   source: string;
+  cause_key?: string | null;
+  supersedes?: string | null;
+  similarity?: number | null;
 };
 export type Origin = {
   engine: "groq" | "fallback" | "safety";
@@ -25,7 +28,23 @@ export type Result = Origin & {
   next_steps: string[];
   uncertainty: string;
   escalation: boolean;
+  evidence_tier:
+    | "generic"
+    | "verified_repeat"
+    | "similar_precedent"
+    | "novel"
+    | "conflict";
+  families: string[];
+  failed_fix_warnings: string[];
+  warnings: string[];
   evidence: Incident[];
+};
+export const tierLabel: Record<Result["evidence_tier"], string> = {
+  generic: "Generic · no memory",
+  verified_repeat: "Verified repeat",
+  similar_precedent: "Similar precedent",
+  novel: "Novel · escalated",
+  conflict: "Conflicting history · escalated",
 };
 export type Comparison = {
   baseline: Result;
@@ -87,49 +106,63 @@ export type StreamAlert = AlertInput & {
   timestamp: string;
   service: string;
 };
-export type LearningCurveStep = {
-  step: number;
-  alert: string;
-  family: string;
-  recalled_count: number;
-  baseline_correct: boolean;
-  memory_correct: boolean;
-  baseline_mttr: number;
-  memory_mttr: number;
-  avoided_failed_fix: boolean;
-  baseline_accuracy: number;
-  memory_accuracy: number;
-  mental_model_observations: number;
+export type SystemName = "no_memory" | "keyword_rag" | "hindsight";
+export const systemLabel: Record<SystemName, string> = {
+  no_memory: "No memory",
+  keyword_rag: "Keyword RAG (BM25)",
+  hindsight: "Hindsight",
 };
-export type LearningCurveReport = {
-  simulated: true;
-  total_incidents: number;
-  baseline_avg_mttr: number;
-  memory_avg_mttr: number;
-  mttr_reduction_pct: number;
-  baseline_final_accuracy: number;
-  memory_final_accuracy: number;
-  steps: LearningCurveStep[];
+export type Ratio = { passed: number; total: number; ci95: number[] | null };
+export type SystemSummary = {
+  top_cause: Ratio;
+  recall_at_3: Ratio;
+  family: Ratio;
+  escalation: Ratio;
+  confident_wrong: Ratio;
+  latency_ms: { p50: number | null; p95: number | null };
 };
-type Metrics = Record<
-  "correct" | "hit" | "routing",
-  { passed: number; total: number }
->;
-type Measurement = Origin & {
+export type Measurement = Origin & {
   top: string | null;
+  tier: Result["evidence_tier"];
   escalated: boolean;
   evidence: string[];
+  outcome: "correct" | "abstained_correctly" | "abstained" | "confident_wrong";
+  ms: number;
 };
 export type Evaluation = {
-  baseline: Metrics;
-  memory: Metrics | null;
+  bank_id: string | null;
   error: string | null;
-  cases: {
+  kinds: Record<string, number>;
+  systems: Record<SystemName, SystemSummary> | null;
+  cases: ({
+    kind: string;
     alert: string;
     expected: string | null;
-    baseline: Measurement;
-    memory?: Measurement;
-  }[];
+  } & Partial<Record<SystemName, Measurement>>)[];
+};
+export type CurveStep = {
+  step: number;
+  alert: string;
+  seen_before: boolean;
+} & Record<
+  SystemName,
+  { outcome: Measurement["outcome"]; top: string | null; evidence: string[]; accuracy: number }
+>;
+export type LearningCurveReport = {
+  error: string | null;
+  total_incidents: number;
+  note: string;
+  systems: Record<
+    SystemName,
+    {
+      correct: number;
+      abstained_correctly: number;
+      abstained: number;
+      confident_wrong: number;
+      final_accuracy: number;
+    }
+  >;
+  steps: CurveStep[];
 };
 
 export async function api<T>(path: string, body?: unknown): Promise<T> {

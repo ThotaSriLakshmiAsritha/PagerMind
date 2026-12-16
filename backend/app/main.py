@@ -1,3 +1,8 @@
+import asyncio
+import json
+import logging
+import time
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from hashlib import sha256
 
@@ -9,6 +14,7 @@ from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
 from .mental_models import load_cached_models, refresh_mental_models
 from .models import (
+    Alert,
     Analysis,
     CurateDraftRequest,
     Incident,
@@ -18,11 +24,57 @@ from .models import (
 from .postmortem import ReviewQueue, synthesize_postmortem
 from .service import compare
 from .simulator import alert_stream, emit_alert
+from .text import normalize_log_template
 from .synthetic_data import ALERTS
 
-app = FastAPI(title="PagerMind · synthetic triage")
+log = logging.getLogger("pagermind")
 memory = Memory()
 queue = ReviewQueue()
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    yield
+    await memory.close()
+
+
+app = FastAPI(title="PagerMind · synthetic triage", lifespan=lifespan)
+
+
+def ttl_cache(seconds: float):
+    """Cache an async endpoint's result; invalidate() after writes."""
+
+    def deco(fn):
+        box = {"at": 0.0, "value": None}
+        lock = asyncio.Lock()
+
+        async def wrapper():
+            async with lock:
+                if box["value"] is None or time.monotonic() - box["at"] > seconds:
+                    box["value"] = await fn()
+                    box["at"] = time.monotonic()
+                return box["value"]
+
+        wrapper.invalidate = lambda: box.update(at=0.0, value=None)
+        wrapper.__name__ = fn.__name__
+        return wrapper
+
+    return deco
+
+
+def incident_id(alert: str, logs: str, cause: str) -> str:
+    """The only place IDs are minted. Re-approving the same failure with
+    reworded notes keeps one ID (and one vote) instead of creating a twin."""
+    canon = json.dumps(
+        {
+            "a": normalize_log_template(alert).lower(),
+            "l": normalize_log_template(logs).lower(),
+            "c": cause.strip().lower(),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return "INC-" + sha256(canon.encode()).hexdigest()[:10].upper()
 
 
 def _incident_from_fields(
@@ -32,29 +84,30 @@ def _incident_from_fields(
     root_cause: str,
     resolution: str,
     failed_fix: str | None,
+    cause_key: str | None = None,
+    supersedes: str | None = None,
 ) -> Incident:
-    payload = {
-        "alert": alert,
-        "logs": logs,
-        "root_cause": root_cause,
-        "resolution": resolution,
-        "failed_fix": failed_fix,
-        "approved": True,
-        "outcome": "resolved",
-    }
-    key = sha256(
-        Resolution(**payload).model_dump_json().encode()
-    ).hexdigest()[:10].upper()
     return Incident(
         alert=alert,
         logs=logs,
         root_cause=root_cause,
         resolution=resolution,
         failed_fix=failed_fix,
+        cause_key=cause_key,
+        supersedes=supersedes,
         source="review",
-        incident_id="INC-" + key,
+        incident_id=incident_id(alert, logs, cause_key or root_cause),
         date=datetime.now(UTC).date().isoformat(),
     )
+
+
+async def _after_write():
+    health_status.invalidate()
+    mental_models_status.invalidate()
+    try:
+        await refresh_mental_models(memory)
+    except Exception:
+        log.warning("Refreshing mental models after a write failed", exc_info=True)
 
 
 @app.get("/api/alerts")
@@ -62,8 +115,8 @@ def alerts():
     return ALERTS
 
 
-@app.get("/api/health")
-async def health():
+@ttl_cache(10)
+async def health_status():
     try:
         records = await memory.recall(
             "payment-service checkout gateway webhook incidents"
@@ -78,6 +131,11 @@ async def health():
         }
 
 
+@app.get("/api/health")
+async def health():
+    return await health_status()
+
+
 @app.post("/api/analyze")
 async def analyze(request: Analysis):
     baseline, recalled, error = await compare(
@@ -86,25 +144,33 @@ async def analyze(request: Analysis):
     return {"baseline": baseline, "memory": recalled, "error": error}
 
 
+@app.post("/api/analyze/reflect")
+async def analyze_reflect(request: Alert):
+    """Optional slow enrichment, called by the UI after the cards render."""
+    summary = await memory.reflect(
+        f"Given alert '{request.alert}' with logs '{request.logs}', summarize the most likely "
+        "root cause, relevant past incident IDs, and failed fixes to avoid."
+    )
+    if not summary:
+        return {
+            "reflect_summary": None,
+            "warning": "Hindsight reflect unavailable: the local server has no LLM configured.",
+        }
+    return {"reflect_summary": summary.strip(), "warning": None}
+
+
 @app.post("/api/resolutions")
 async def resolve(request: Resolution):
     if not request.approved:
         raise HTTPException(403, "Human approval is required.")
-    key = sha256(request.model_dump_json().encode()).hexdigest()[:10].upper()
-    record = Incident(
-        **request.model_dump(exclude={"approved"}),
-        source="review",
-        incident_id="INC-" + key,
-        date=datetime.now(UTC).date().isoformat(),
+    record = _incident_from_fields(
+        **request.model_dump(exclude={"approved", "outcome"})
     )
     try:
         await memory.retain(record)
     except MemoryErrorResponse as exc:
         raise HTTPException(503, str(exc)) from exc
-    try:
-        await refresh_mental_models(memory)
-    except Exception:
-        pass
+    await _after_write()
     return {"retained": True, "incident_id": record.incident_id}
 
 
@@ -144,6 +210,8 @@ async def approve_memory(draft_id: str, edits: CurateDraftRequest | None = None)
         root_cause=root_cause,
         resolution=resolution,
         failed_fix=failed_fix,
+        cause_key=edits.cause_key if edits else None,
+        supersedes=edits.supersedes if edits else None,
     )
     try:
         await memory.retain(record)
@@ -151,10 +219,7 @@ async def approve_memory(draft_id: str, edits: CurateDraftRequest | None = None)
         raise HTTPException(503, str(exc)) from exc
 
     updated = queue.approve_draft(draft_id, edits, record.incident_id)
-    try:
-        await refresh_mental_models(memory)
-    except Exception:
-        pass
+    await _after_write()
     return {"retained": True, "incident_id": record.incident_id, "draft": updated}
 
 
@@ -169,8 +234,8 @@ def reject_memory(draft_id: str):
     return {"rejected": True, "draft": updated}
 
 
-@app.get("/api/memory/models")
-async def get_mental_models():
+@ttl_cache(60)
+async def mental_models_status():
     try:
         models = await refresh_mental_models(memory)
         return {"available": True, "bank_id": memory.bank, "models": models}
@@ -183,6 +248,11 @@ async def get_mental_models():
         }
 
 
+@app.get("/api/memory/models")
+async def get_mental_models():
+    return await mental_models_status()
+
+
 @app.post("/api/memory/reflect")
 async def trigger_reflection():
     if getattr(memory, "configure_bank", None):
@@ -191,17 +261,18 @@ async def trigger_reflection():
         models = await refresh_mental_models(memory)
     except MemoryErrorResponse as exc:
         raise HTTPException(503, str(exc)) from exc
+    mental_models_status.invalidate()
     return {"reflected": True, "bank_id": memory.bank, "models": models}
 
 
 @app.get("/api/evaluation")
 async def evaluation():
-    return await evaluate(memory)
+    return await evaluate()
 
 
 @app.get("/api/evaluation/learning-curve")
-def learning_curve():
-    return evaluate_learning_curve()
+async def learning_curve():
+    return await evaluate_learning_curve()
 
 
 @app.post("/api/stream/emit")

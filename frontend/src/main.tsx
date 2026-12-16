@@ -92,7 +92,32 @@ function App() {
     setError("");
     setComparison(undefined);
     try {
-      setComparison(await api<Comparison>("analyze", { alert, logs }));
+      const result = await api<Comparison>("analyze", { alert, logs });
+      setComparison(result);
+      // Reflect is slow and optional: fill it in after the cards render.
+      if (result.memory?.evidence.length && !result.memory.escalation) {
+        void api<{ reflect_summary: string | null; warning: string | null }>(
+          "analyze/reflect",
+          { alert, logs },
+        )
+          .then((r) =>
+            setComparison((current) =>
+              current === result && current.memory
+                ? {
+                    ...current,
+                    memory: {
+                      ...current.memory,
+                      reflect_summary: r.reflect_summary,
+                      warnings: r.warning
+                        ? [...(current.memory.warnings ?? []), r.warning]
+                        : current.memory.warnings,
+                    },
+                  }
+                : current,
+            ),
+          )
+          .catch(() => undefined);
+      }
     } catch (e) {
       setError(String(e));
     } finally {

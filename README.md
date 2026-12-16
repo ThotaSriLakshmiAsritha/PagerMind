@@ -2,6 +2,22 @@
 
 An on-call engineer investigates a fictional payment service. Groq ranks possible causes and selects safe diagnostic checks for the same alert with and without [Hindsight](https://hindsight.ai/oss/sdks/python). Inspect incident IDs and failed attempts, approve a fictional outcome, then repeat the alert. All inputs must be synthetic. There are no operational tools or automatic fixes.
 
+## Install and run on Linux
+
+Needs uv, CPython 3.12 and Node 24.
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r backend/requirements.txt
+npm ci --prefix frontend
+./local_memory.sh                                   # terminal 1: Hindsight on :8888 (creates .hindsight-env)
+.venv/bin/python -m backend.seed_memory             # once per bank
+.venv/bin/python -m uvicorn backend.app.main:app --port 8000   # terminal 2
+npm --prefix frontend run dev                       # terminal 3: http://127.0.0.1:5173
+```
+
+If embedded Postgres fails with `sh: undefined symbol: rl_print_keybinding`, the readline bundled in `~/.pg0` is older than the system's. Rename `~/.pg0/installation/*/lib/libreadline.so.8` so the system copy is used.
+
 ## Install once on Windows
 
 Tested with uv, CPython 3.12, Node 24, npm and Chrome. Run PowerShell from the repository root. The local API and the Hindsight server use separate environments. Skip installation if they already exist here.
@@ -60,7 +76,7 @@ docker compose up --build
 - **Live alert stream:** Fire normal or novel synthetic alerts (or toggle auto-stream via SSE `/api/stream/alerts`) and click **Investigate**.
 - **Auto post-mortem & review queue:** Click **Resolve & auto post-mortem** after a comparison to synthesize a structured post-mortem draft (`POST /api/incidents/resolve`), then approve, edit, or reject it in **Memory bank**.
 - **Hybrid reflect & Service Health Knowledge:** Bank mission, skeptical disposition, and safety directives are registered with Hindsight (`configure_bank`). Service mental models use Hindsight native `reflect`/mental models when configured and fall back to Groq or deterministic consolidation locally.
-- **20-Incident MTTR learning curve:** Open **Evaluation** and click **Run 20-incident curve** to plot cold-start MTTR reduction and diagnosis accuracy across 20 sequential incidents.
+- **Evaluation:** **Run evaluation** compares no memory, BM25 keyword RAG and Hindsight on 24 frozen cases in a fresh bank. **Run 20-incident curve** replays 20 incidents in order. Both are measured; see [EVALUATION](docs/EVALUATION.md).
 
 Press Ctrl+C in each terminal to stop. Keep all servers on loopback. This single-user demo has no authentication. Only enter invented alerts, logs and outcomes. The approval checkbox records a human assertion in the simulation.
 

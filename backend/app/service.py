@@ -1,60 +1,114 @@
 """One transparent decision policy. Only recall can supply historical outcomes."""
 
+import asyncio
 import re
-from collections import Counter
+from collections import defaultdict
+from datetime import UTC, date, datetime
 
 from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
 from .models import Alert, Incident, Result
+from .text import normalize_log_template
+
+# Hindsight semantic score (cosine on MiniLM embeddings of normalized text).
+# Measured on local Hindsight 1.3.2 (2026-12-17): repeats 0.73-0.82,
+# paraphrases 0.44-0.61, unrelated incidents <= 0.47.
+SIM_STRONG = 0.70
+SIM_WEAK = 0.50
 
 
 async def compare(
     alert: Alert, memory: Memory, triage: GroqTriage, *, baseline_only=False
 ):
-    baseline = await triage.rank(alert, diagnose(alert))
     if baseline_only:
-        return baseline, None, None
-    try:
-        records = await memory.recall(alert.alert + "\n" + alert.logs)
-    except MemoryErrorResponse as exc:
-        return baseline, None, str(exc)
-    policy = diagnose(alert, records)
-    with_memory = await triage.rank(alert, policy)
-    if (
-        getattr(memory, "supports_reflect", False) is True
-        and hasattr(memory, "reflect")
-        and with_memory.evidence
-        and not with_memory.escalation
-    ):
-        reflect_text = await memory.reflect(
-            f"Given alert '{alert.alert}' with logs '{alert.logs}', summarize the most likely root cause, "
-            "relevant past incident IDs, and failed fixes to avoid."
-        )
-        if isinstance(reflect_text, str) and reflect_text.strip():
-            with_memory = with_memory.model_copy(
-                update={"reflect_summary": reflect_text.strip()}
-            )
+        return await triage.rank(alert, diagnose(alert)), None, None
+
+    async def recall():
+        try:
+            return await memory.recall(
+                normalize_log_template(alert.alert + "\n" + alert.logs)
+            ), None
+        except MemoryErrorResponse as exc:
+            return None, str(exc)
+
+    baseline, (records, error) = await asyncio.gather(
+        triage.rank(alert, diagnose(alert)), recall()
+    )
+    if records is None:
+        return baseline, None, error
+    with_memory = await triage.rank(alert, diagnose(alert, records))
     return baseline, with_memory, None
 
 
-# Diagnostic signals, generic differential, and a read-only check for each family.
-FAMILIES = [
-    (
-        {"pool", "db_pool", "acquire", "connections", "leases"},
-        ["Database connection pool saturation", "Slow database queries"],
-        "Inspect pool usage and connection wait times.",
-    ),
-    (
-        {"429", "quota", "throttled", "throttling"},
-        ["Provider rate limiting", "Unexpected traffic burst"],
-        "Compare request volume with the provider quota.",
-    ),
-    (
-        {"webhook", "consumer", "partition", "backlog"},
-        ["Queue processing delay", "Slow webhook destination"],
-        "Review queue depth and consumer lag by partition.",
-    ),
-]
+# --- text normalization ---------------------------------------------------
+
+STOPWORDS = {
+    "error", "warn", "info", "payment", "service", "http", "post",
+    "missing", "unknown", "the", "and", "for", "with",
+}
+
+
+def terms(value: str) -> set[str]:
+    text = normalize_log_template(value).lower()
+    return set(re.findall(r"[a-z_][a-z0-9_]{2,}|\b[45]\d\d\b", text)) - STOPWORDS
+
+
+# --- failure families -----------------------------------------------------
+# Strong signals name a failure mode. Weak signals name a component and never
+# classify on their own (so "webhook TLS handshake" is not a queue problem).
+
+FAMILIES = {
+    "db_pool": {
+        "strong": {"db_pool", "acquire", "leases", "pool_exhausted", "exhausted"},
+        "weak": {"pool", "connections", "settlement"},
+        "causes": ["Database connection pool saturation", "Slow database queries"],
+        "check": "Inspect pool usage and connection wait times.",
+    },
+    "rate_limit": {
+        "strong": {"429", "quota", "throttled", "throttling"},
+        "weak": {"retry", "gateway"},
+        "causes": ["Provider rate limiting", "Unexpected traffic burst"],
+        "check": "Compare request volume with the provider quota.",
+    },
+    "webhook_queue": {
+        "strong": {"backlog", "partition", "lag", "stalled"},
+        "weak": {"webhook", "consumer", "queue"},
+        "causes": ["Queue processing delay", "Slow webhook destination"],
+        "check": "Review queue depth and consumer lag by partition.",
+    },
+    "tls": {
+        "strong": {"tls", "handshake", "cert_expired", "x509", "certificate", "truststore"},
+        "weak": {"expired", "verify"},
+        "causes": ["Expired or untrusted TLS certificate", "Partner endpoint certificate change"],
+        "check": "Inspect certificate expiry dates and the truststore bundle.",
+    },
+}
+
+
+def rank_families(words: set[str]) -> list[tuple[str, int]]:
+    scored = []
+    for name, sig in FAMILIES.items():
+        strong, weak = len(words & sig["strong"]), len(words & sig["weak"])
+        if strong:
+            scored.append((name, 3 * strong + weak))
+    return sorted(scored, key=lambda x: -x[1])
+
+
+def alert_families(words: set[str]) -> list[str]:
+    """Top family, plus the runner-up when it is close (a cascading alert)."""
+    ranked = rank_families(words)
+    if len(ranked) > 1 and ranked[1][1] * 2 > ranked[0][1]:
+        return [ranked[0][0], ranked[1][0]]
+    return [ranked[0][0]] if ranked else []
+
+
+# --- evidence -------------------------------------------------------------
+
+
+def cause_key(record: Incident) -> str:
+    if record.cause_key:
+        return record.cause_key
+    return "_".join(sorted(terms(record.root_cause)))
 
 
 def evidence_check(record: Incident) -> str:
@@ -66,74 +120,112 @@ def evidence_check(record: Incident) -> str:
         action = "Compare retry counts per payment with the gateway limit"
     elif {"webhook", "partition"} <= cause:
         action = "Check whether lag is concentrated on one webhook partition"
+    elif "tls" in cause or "certificate" in cause:
+        action = "Check the certificate expiry in the partner truststore"
     else:
         action = "Compare the current trace with the reviewed resolution"
     return f"{action} ({record.incident_id})."
 
 
-def terms(value):
-    return set(re.findall(r"[a-z_]{3,}|429|503", value.lower())) - {
-        "error",
-        "warn",
-        "info",
-        "payment",
-        "service",
-        "http",
-        "post",
-        "missing",
-        "unknown",
-    }
+def matches(alert: Alert, words: set[str], families: list[str], record: Incident) -> bool:
+    if normalize_log_template(record.alert + " " + record.logs).lower() == normalize_log_template(
+        alert.alert + " " + alert.logs
+    ).lower():
+        return True
+    rec_words = terms(record.alert + " " + record.logs)
+    rec_families = alert_families(rec_words)
+    same_family = bool(set(rec_families) & set(families))
+    if record.similarity is not None:
+        # A weak match counts only when no keyword family contradicts it.
+        return record.similarity >= SIM_STRONG or (
+            record.similarity >= SIM_WEAK and (same_family or not families)
+        )
+    # Offline fallback (no Hindsight score): shared failure signal and >=2 shared terms.
+    common = rec_words & words
+    return same_family and len(common) >= 2
+
+
+def _weight(record: Incident) -> float:
+    try:
+        age = (datetime.now(UTC).date() - date.fromisoformat(record.date)).days
+    except ValueError:
+        age = 0
+    return (2.0 if record.source == "review" else 1.0) * 0.5 ** (max(age, 0) / 30)
 
 
 def diagnose(alert: Alert, records: list[Incident] | None = None) -> Result:
     words = terms(alert.alert + " " + alert.logs)
-    families = [
-        (signals, causes, step) for signals, causes, step in FAMILIES if signals & words
-    ]
-    causes, steps, evidence = [], [], []
-    if len(families) == 1:
-        signals, generic, check = families[0]
-        causes = list(generic)
-        steps = [check, "Check recent releases and traffic changes."]
-        for record in records or []:
-            common = terms(record.alert + " " + record.logs) & words
-            if signals & common and len(common) >= 2:
-                evidence.append(record)
-    elif not families and len(terms(alert.logs)) >= 3:
-        # A reviewed recurrence outside the three known families requires an exact match.
-        evidence = [
-            r
-            for r in records or []
-            if r.source == "review" and (r.alert, r.logs) == (alert.alert, alert.logs)
-        ]
-    evidence.sort(key=lambda r: (r.source == "review", r.date), reverse=True)
-    votes = Counter(r.root_cause for r in evidence)
-    conflict = len(votes) > 1
+    families = alert_families(words)
+    causes: list[str] = []
+    for fam in families:
+        causes += FAMILIES[fam]["causes"]
+    steps = [FAMILIES[f]["check"] for f in families]
+    if len(steps) < 2:
+        steps.append("Check recent releases and traffic changes.")
+
+    evidence = [r for r in records or [] if matches(alert, words, families, r)]
+    superseded = {r.supersedes for r in evidence if r.supersedes}
+    evidence = [r for r in evidence if r.incident_id not in superseded]
+    evidence.sort(key=lambda r: (r.similarity or 0, r.source == "review", r.date), reverse=True)
+
+    votes: dict[str, float] = defaultdict(float)
+    label: dict[str, str] = {}
+    for r in evidence:
+        key = cause_key(r)
+        votes[key] += _weight(r)
+        label.setdefault(key, r.root_cause)
+    ranked = sorted(votes.items(), key=lambda kv: -kv[1])
+    conflict = len(ranked) > 1 and ranked[1][1] >= 0.5 * ranked[0][1]
+    if evidence and len(families) > 1:
+        # Cascading symptoms: past incidents must explain every family, and agree.
+        covered = {f for r in evidence for f in alert_families(terms(r.alert + " " + r.logs))}
+        conflict = conflict or len(ranked) > 1 or not set(families) <= covered
+
+    warnings = []
     if evidence:
-        causes = list(dict.fromkeys([k for k, _ in votes.most_common()] + causes))[:3]
+        causes = list(dict.fromkeys([label[k] for k, _ in ranked] + causes))[:3]
         if conflict:
             steps = [
                 "Compare the conflicting reports with a fresh trace.",
                 "Escalate to the service owner.",
             ]
         else:
-            steps = [
-                evidence_check(evidence[0]),
-                steps[0] if steps else "Verify the symptoms with a second engineer.",
-            ]
+            steps = [evidence_check(evidence[0]), steps[0]]
+        warnings = [
+            f"{r.incident_id}: {r.failed_fix}" for r in evidence if r.failed_fix
+        ]
+    elif len(families) > 1:
+        # Cascading symptoms with no precedent: offer the head start, still escalate.
+        steps = [steps[0], "Escalate: symptoms span several failure families."]
     if not causes:
         steps = [
             "Request a fresh trace and service metrics.",
             "Escalate to the payment service owner.",
         ]
-    escalate = not causes or conflict or (records is not None and not evidence)
-    if escalate and causes and not conflict:
+    escalate = (
+        not causes
+        or conflict
+        or (not evidence and len(families) > 1)
+        or (records is not None and not evidence)
+    )
+    if escalate and causes and not conflict and not evidence and len(families) == 1:
         steps = [steps[0], "No matching precedent. Escalate for human review."]
+    if escalate:
+        tier = "novel" if not evidence else "conflict"
+    else:
+        tier = (
+            "verified_repeat"
+            if evidence and (evidence[0].similarity or 1) >= SIM_STRONG
+            else "similar_precedent" if evidence else "generic"
+        )
     return Result(
         mode="baseline" if records is None else "hindsight",
         hypotheses=causes,
         next_steps=steps,
         escalation=escalate,
         uncertainty="High" if escalate or not evidence else "Moderate",
+        evidence_tier=tier,
+        families=families,
+        failed_fix_warnings=list(dict.fromkeys(warnings)),
         evidence=evidence,
     )

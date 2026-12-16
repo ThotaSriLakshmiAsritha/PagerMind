@@ -7,7 +7,7 @@ Show how persistent Hindsight memory can make a safe incident triage assistant m
 On-call engineers and SREs investigating a payment-service alert.
 
 ## Scope
-Seeded alerts, custom alert input, baseline versus Hindsight response, evidence trail, uncertainty, escalation, human approval, synthetic resolution retention, and an 8-case evaluation set.
+Seeded alerts, custom alert input, baseline versus Hindsight response, evidence trail, uncertainty, escalation, human approval, synthetic resolution retention, an auto post-mortem review queue, per-service mental models, a live synthetic alert stream, and a reproducible 24-case, three-system evaluation plus a 20-incident sequential curve on fresh Hindsight banks.
 
 ## Requirements
 1. Both modes use the same alert, Groq model, structured decision schema and safety policy. Each card identifies Groq, rules fallback or a safety escalation.

@@ -8,7 +8,7 @@ import {
   ShieldAlert,
   TriangleAlert,
 } from "lucide-react";
-import { originLabel, type Incident, type Result } from "./api";
+import { originLabel, tierLabel, type Incident, type Result } from "./api";
 
 export function Evidence({
   item,
@@ -29,6 +29,9 @@ export function Evidence({
         <small>
           {item.date} ·{" "}
           {item.source === "seed" ? "Synthetic seed" : "Engineer review"}
+          {item.similarity != null &&
+            ` · similarity ${item.similarity.toFixed(2)}`}
+          {item.supersedes && ` · supersedes ${item.supersedes}`}
         </small>
         <pre>{item.logs}</pre>
         <p>
@@ -59,7 +62,6 @@ export function Report({
   busy: boolean;
 }) {
   const Icon = memory ? BrainCircuit : Layers;
-  const failed = result?.evidence.filter((r) => r.failed_fix) ?? [];
   return (
     <article className={"panel report " + (memory ? "accent" : "")}>
       <div className="heading">
@@ -103,9 +105,37 @@ export function Report({
         </div>
       ) : (
         <>
+          {(result.failed_fix_warnings ?? []).length > 0 && (
+            <div className="deadEnd" role="alert">
+              <TriangleAlert size={18} />
+              <div>
+                <b>Don't repeat this: it failed before</b>
+                {(result.failed_fix_warnings ?? []).map((w) => (
+                  <span key={w}>{w}</span>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="badgeRow">
+            {result.evidence_tier && (
+              <span className={"tier " + result.evidence_tier}>
+                {tierLabel[result.evidence_tier]}
+              </span>
+            )}
+            {(result.families ?? []).map((f) => (
+              <span className="tier family" key={f}>
+                {f.replace("_", " ")}
+              </span>
+            ))}
+          </div>
           <small className={"origin " + result.engine}>
             {originLabel(result)}
           </small>
+          {(result.warnings ?? []).map((w) => (
+            <small className="origin fallback" key={w}>
+              {w}
+            </small>
+          ))}
           {result.log_signal && (
             <small>
               Log signal · <code>{result.log_signal}</code>
@@ -138,14 +168,6 @@ export function Report({
             <div className="line" key={s}>
               <ArrowRight size={16} />
               {s}
-            </div>
-          ))}
-          {failed.map((i) => (
-            <div className="warning" key={i.incident_id}>
-              <TriangleAlert size={16} />
-              <span>
-                <b>{i.incident_id}</b> · {i.failed_fix}
-              </span>
             </div>
           ))}
           <div className="evidence">

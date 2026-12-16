@@ -5,6 +5,9 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 Title = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=3, max_length=140)
 ]
+CauseKey = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^[a-z0-9_]{3,60}$")
+]
 Note = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=4, max_length=500)
 ]
@@ -28,6 +31,8 @@ class Resolution(Alert):
     failed_fix: Note | None = None
     approved: StrictBool
     outcome: Literal["resolved"] = "resolved"
+    cause_key: CauseKey | None = None
+    supersedes: str | None = Field(default=None, pattern=r"^INC-[A-Z0-9]{3,12}$")
 
 
 class Incident(Alert):
@@ -39,6 +44,10 @@ class Incident(Alert):
     source: Literal["seed", "review"]
     date: str
     service: Literal["payment-service"] = "payment-service"
+    cause_key: str | None = None
+    supersedes: str | None = None
+    # Set from Hindsight recall scores; never stored.
+    similarity: float | None = None
 
 
 class Result(BaseModel):
@@ -53,6 +62,12 @@ class Result(BaseModel):
     uncertainty: str
     escalation: bool
     approval_required: Literal[True] = True
+    evidence_tier: Literal[
+        "generic", "verified_repeat", "similar_precedent", "novel", "conflict"
+    ] = "generic"
+    families: list[str] = []
+    failed_fix_warnings: list[str] = []
+    warnings: list[str] = []
     evidence: list[Incident]
 
 
@@ -85,6 +100,8 @@ class CurateDraftRequest(BaseModel):
     root_cause: Title | None = None
     resolution: Note | None = None
     failed_fix: Note | None = None
+    cause_key: CauseKey | None = None
+    supersedes: str | None = Field(default=None, pattern=r"^INC-[A-Z0-9]{3,12}$")
 
 
 class MentalModelPattern(BaseModel):

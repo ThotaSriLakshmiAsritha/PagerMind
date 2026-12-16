@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import os
 from collections import defaultdict
 from datetime import UTC, datetime
@@ -12,6 +13,8 @@ from pydantic import BaseModel, ConfigDict
 
 from .groq_adapter import ENDPOINT, MODEL
 from .models import Incident, MentalModelPattern, MentalModelSummary
+
+log = logging.getLogger("pagermind.mental_models")
 
 DEFAULT_MODELS_PATH = Path(__file__).resolve().parents[2] / ".local" / "mental_models.json"
 
@@ -140,6 +143,7 @@ async def _groq_model_summary(records: list[Incident], transport=None) -> Mental
             ):
                 return MentalModelLLMOutput.model_validate_json(msg["content"])
     except Exception:
+        log.warning("Groq mental-model synthesis failed; using rules", exc_info=True)
         return None
     return None
 
@@ -152,6 +156,7 @@ def load_cached_models() -> list[MentalModelSummary]:
         raw = json.loads(path.read_text(encoding="utf-8"))
         return [MentalModelSummary.model_validate(item) for item in raw]
     except Exception:
+        log.exception("Mental model cache is unreadable: %s", path)
         return []
 
 

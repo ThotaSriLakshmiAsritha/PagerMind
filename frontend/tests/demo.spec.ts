@@ -60,7 +60,7 @@ test("live investigation, human approval, escalation and metrics", async ({
   await expect(page.locator(".delta")).toContainText(
     "What changed with memory",
   );
-  await expect(page.locator(".delta")).toContainText("INC-104 and INC-097");
+  await expect(page.locator(".delta")).toContainText(/INC-(104|097) and INC-(097|104)/);
   await expect(
     page.locator(".event").filter({ hasText: "Cited in comparison" }),
   ).toHaveCount(2);
@@ -72,7 +72,7 @@ test("live investigation, human approval, escalation and metrics", async ({
   );
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: "../.local/desktop.png", fullPage: true });
-  await memory.locator("summary").first().click();
+  await memory.locator("summary", { hasText: "INC-104" }).click();
   await expect(memory.getByText(/reset the pool/)).toBeVisible();
   await page.getByRole("button", { name: "Record resolution" }).click();
   const save = page.getByRole("button", { name: /Approve and save/ });
@@ -97,11 +97,9 @@ test("live investigation, human approval, escalation and metrics", async ({
   await page.locator(".event").first().click();
   await expect(page.locator("summary").first()).toBeVisible();
   await page.getByRole("button", { name: "Evaluation" }).click();
-  await page.getByRole("button", { name: "Run 8 cases" }).click();
-  await expect(
-    page.getByText(/0 Groq · 6 rules fallback · 2 safety rules/),
-  ).toHaveCount(2, { timeout: 20000 });
-  await expect(page.locator("tbody").last().getByRole("row")).toHaveCount(8, {
+  await page.getByRole("button", { name: "Run evaluation" }).click();
+  await expect(page.getByRole("columnheader", { name: "Keyword RAG (BM25)" }).first()).toBeVisible({ timeout: 20000 });
+  await expect(page.locator("tbody").nth(1).getByRole("row")).toHaveCount(24, {
     timeout: 20000,
   });
 });
@@ -128,7 +126,7 @@ test("guided review remembers the new incident and preserves the original escala
   await page.getByRole("button", { name: "Try learning demo" }).click();
   const logs = await page.locator(".console pre").innerText();
   await page.getByRole("button", { name: "Run comparison" }).click();
-  await expect(page.getByText("No matching precedent")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No matching precedent" })).toBeVisible();
   await page.getByRole("button", { name: "Review resolution" }).click();
   const approve = page.getByRole("button", { name: /Approve and save/ });
   await expect(approve).toBeDisabled();
@@ -189,10 +187,11 @@ test("live alert stream, auto post-mortem review queue, mental models, and 20-in
 
   await page.getByRole("button", { name: "Approve & retain" }).click();
   await expect(page.getByText("0 pending")).toBeVisible();
-  await expect(page.getByText(/Retained in Hindsight as INC-/)).toBeVisible();
+  await expect(page.getByText(/Retained in Hindsight as INC-/).first()).toBeVisible();
 
   await page.getByRole("button", { name: "Evaluation" }).click();
   await page.getByRole("button", { name: "Run 20-incident curve" }).click();
-  await expect(page.locator(".curveSvg")).toBeVisible();
-  await expect(page.getByText("MTTR reduction")).toBeVisible();
+  await expect(page.locator(".dots").first()).toBeVisible({ timeout: 20000 });
+  await expect(page.locator(".dots").first().locator("i")).toHaveCount(20);
+  await expect(page.getByText(/MTTR/)).toHaveCount(0);
 });
