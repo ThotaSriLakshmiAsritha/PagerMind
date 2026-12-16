@@ -7,9 +7,11 @@ from datetime import UTC, datetime
 from typing import Literal
 from hashlib import sha256
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel
 from fastapi.responses import StreamingResponse
 
+from . import band_adapter
 from .evaluation import evaluate, evaluate_learning_curve
 from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
@@ -296,3 +298,111 @@ async def stream_alerts(interval: float = 4.0, count: int = 25):
         alert_stream(interval_seconds=clamped_interval, max_events=clamped_count),
         media_type="text/event-stream",
     )
+
+
+# --- Band bridge (off unless BAND_ENABLED=true) -----------------------------
+
+band_room = None
+band_pending: dict[str, dict] = {}
+
+
+def _band_room():
+    global band_room
+    if band_room is None:
+        band_room = band_adapter.default_room()
+    return band_room
+
+
+def _require_band():
+    if not band_adapter.enabled():
+        raise HTTPException(404, "Band integration is disabled (BAND_ENABLED=false).")
+
+
+class BandTriageRequest(Alert):
+    chat_id: str
+    handle: str  # the on-call human's Band handle; Band requires an @mention
+
+
+class BandMessage(BaseModel):
+    id: str | None = None
+    content: str
+    sender_type: str
+    sender_id: str | None = None
+    sender_name: str | None = None
+
+
+class BandInbound(BaseModel):
+    chat_id: str
+    message: BandMessage
+
+
+@app.post("/api/band/triage")
+async def band_triage(request: BandTriageRequest):
+    """Run the normal comparison and post it to a Band room."""
+    _require_band()
+    alert = Alert(alert=request.alert, logs=request.logs)
+    baseline, with_memory, error = await compare(alert, memory, GroqTriage())
+    token = band_adapter.new_token()
+    content = band_adapter.format_triage(token, alert.alert, baseline, with_memory, request.handle)
+    try:
+        message_id = await _band_room().send_message(
+            request.chat_id, content, [{"handle": request.handle}]
+        )
+    except Exception as exc:
+        log.warning("Posting to Band failed", exc_info=True)
+        raise HTTPException(502, f"Band post failed: {type(exc).__name__}") from exc
+    band_pending[token] = {
+        "chat_id": request.chat_id,
+        "alert": alert.alert,
+        "logs": alert.logs,
+        "handle": request.handle,
+        "suggested_cause": (with_memory or baseline).hypotheses[0]
+        if (with_memory or baseline).hypotheses
+        else None,
+    }
+    return {"token": token, "message_id": message_id, "memory_error": error}
+
+
+@app.post("/api/band/inbound")
+async def band_inbound(
+    request: BandInbound, x_pagermind_secret: str | None = Header(default=None)
+):
+    """Called by a bridge with a room message. Only a human's explicit
+    'approve <token> fix: ...' retains anything, through the normal approval path."""
+    _require_band()
+    if not band_adapter.check_secret(x_pagermind_secret):
+        raise HTTPException(401, "Bad or missing X-PagerMind-Secret.")
+    if request.message.sender_type.lower() != "user":
+        return {"ignored": "only human (User) messages can approve"}
+    parsed = band_adapter.parse_approval(request.message.content)
+    if not parsed:
+        return {"ignored": "no approve command"}
+    pending = band_pending.get(parsed["token"])
+    if not pending or pending["chat_id"] != request.chat_id:
+        return {"ignored": "unknown token for this room"}
+    root_cause = parsed["root_cause"] or pending["suggested_cause"]
+    if not parsed["resolution"] or not root_cause:
+        reply = f"@{pending['handle']} {parsed['token']} not saved: add 'fix: <what resolved it>'" + (
+            "" if root_cause else " and 'cause: <root cause>'"
+        )
+        await _band_room().send_message(request.chat_id, reply, [{"handle": pending["handle"]}])
+        return {"retained": False, "reason": "missing fields"}
+    try:
+        resolution = Resolution(
+            alert=pending["alert"],
+            logs=pending["logs"],
+            root_cause=root_cause[:140],
+            resolution=parsed["resolution"][:500],
+            failed_fix=(parsed["failed_fix"] or None) and parsed["failed_fix"][:500],
+            approved=True,  # an explicit human approve command in the room
+        )
+    except Exception as exc:
+        raise HTTPException(422, "Approval fields are invalid.") from exc
+    saved = await resolve(resolution)
+    band_pending.pop(parsed["token"], None)
+    await _band_room().send_message(
+        request.chat_id,
+        f"@{pending['handle']} Saved {saved['incident_id']} to Hindsight from {parsed['token']}.",
+        [{"handle": pending["handle"]}],
+    )
+    return saved
