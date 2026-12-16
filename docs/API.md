@@ -75,3 +75,15 @@ Creates a fresh `pm-eval-*` bank, seeds it, runs 24 cases through three systems 
 ## GET /api/evaluation/learning-curve
 
 Replays 20 incidents through a fresh `pm-curve-*` bank. Returns `systems` (correct, abstained_correctly, abstained, confident_wrong, final_accuracy) and per-step outcomes. No time-to-resolve figures.
+
+## POST /api/memory/diff
+
+Body: `{before: Result, after: Result}`, usually the memory result before an approval and after the replay. Returns `changed`, `previous_top`, `new_top`, previous/new escalation and tier, `new_evidence` (each with incident_id, root_cause, similarity, reviewed, failed_fix), `dropped_evidence` and a one-sentence `explanation`.
+
+## Result field `unverified_hypotheses`
+
+On novel memory results only, when Groq is available: up to two `{hypothesis, log_line, check, model}`. `log_line` is a verbatim line from the submitted logs. These never change `escalation`.
+
+## POST /api/band/triage and POST /api/band/inbound
+
+Both return 404 unless `BAND_ENABLED=true`. Triage body: `{chat_id, handle, alert, logs}`. It returns `{token, message_id, memory_error}`. Inbound body: `{chat_id, message: {content, sender_type, ...}}` with header `X-PagerMind-Secret`. See [BAND.md](BAND.md).

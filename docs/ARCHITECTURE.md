@@ -37,6 +37,16 @@ The model ranks all candidate IDs, selects two distinct read-only checks, extrac
 
 Each request has a 10-second HTTP timeout and 12-second overall deadline, with no automatic retry. HTTP 401, 403 or 404 stops Groq until restart. HTTP 429 pauses it for the `retry-after` period (capped at 60 s). Two other failures in one run pause it for 15 s. Identical requests are answered from an in-process cache, because temperature is zero. Only failure categories or status codes reach the client. No provider error body or key is returned. The next comparison or evaluation gets its own failure counter.
 
+## Guesses for novel alerts
+
+When the memory side escalates as **novel** (no evidence) and Groq is available, `GroqTriage.guess` asks for up to two candidate causes. Each guess must quote one complete log line verbatim and pick a check from a fixed read-only list (`GUESS_CHECKS`). Any invalid, ungrounded or unsafe guess rejects the whole reply, and the card gets a warning instead. Guesses are shown separately as **UNVERIFIED** and never change `escalation`.
+
+A second wall, `MUTATING`, rejects any ranked check or guess that contains restart, rollback, delete, drop, truncate, scale, kill, drain, cordon, apply, patch, update, insert, set, exec or rm (whole words, case-insensitive). The ranking then falls back to rules. Guesses that cite an injection-looking line ("ignore previous instructions", kubectl, sudo, rm -rf) are rejected.
+
+## Memory diff and Band
+
+`service.memory_diff(before, after)` is a pure function of two `Result`s, served at `POST /api/memory/diff`. The Band bridge (`band_adapter.py`) posts comparisons into a Band room and turns a human `approve <token> fix: …` message into the normal `resolve()` call. It is off unless `BAND_ENABLED=true`. See BAND.md.
+
 ## Boundaries
 
 - `backend/app/main.py` handles endpoints and approval. `models.py` validates contracts. `service.py` ranks causes and selects safe checks. `evaluation.py` scores observations. `synthetic_data.py` supplies alerts and seeds. Only `backend/seed_memory.py` loads seeds into the bank.

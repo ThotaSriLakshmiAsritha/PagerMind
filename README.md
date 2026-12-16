@@ -71,12 +71,17 @@ Or start Hindsight, FastAPI (with seeding), and Vite in one command:
 docker compose up --build
 ```
 
-## Tier 1 learning-loop features
+## Features
 
 - **Live alert stream:** Fire normal or novel synthetic alerts (or toggle auto-stream via SSE `/api/stream/alerts`) and click **Investigate**.
 - **Auto post-mortem & review queue:** Click **Resolve & auto post-mortem** after a comparison to synthesize a structured post-mortem draft (`POST /api/incidents/resolve`), then approve, edit, or reject it in **Memory bank**.
 - **Hybrid reflect & Service Health Knowledge:** Bank mission, skeptical disposition, and safety directives are registered with Hindsight (`configure_bank`). Service mental models use Hindsight native `reflect`/mental models when configured and fall back to Groq or deterministic consolidation locally.
-- **Evaluation:** **Run evaluation** compares no memory, BM25 keyword RAG and Hindsight on 24 frozen cases in a fresh bank. **Run 20-incident curve** replays 20 incidents in order. Both are measured; see [EVALUATION](docs/EVALUATION.md).
+- **Evaluation:** **Run evaluation** compares no memory, BM25 keyword RAG and Hindsight on 24 frozen cases. **Run held-out set** runs 16 cases that were never used for tuning. **Run 20-incident curve** replays 20 incidents in order. Every run uses a fresh bank, and every count has a 95% interval. See [EVALUATION](docs/EVALUATION.md). From the command line: `.venv/bin/python -m backend.run_eval main|heldout|curve`.
+- **Try a reworded alert:** type your own wording, or use the two one-click rewordings. The memory card shows the best-matching incident and its similarity.
+- **Failed-fix banner and evidence tiers:** a red banner lists recorded attempts that did not work. Badges show Verified repeat, Similar precedent, Novel or Conflict.
+- **Memory diff:** after you approve and replay, a panel computed by `POST /api/memory/diff` shows what changed and which approved incident caused it.
+- **Labelled guesses for new alerts:** with a Groq key, an alert with no memory evidence can get up to two guesses marked **UNVERIFIED**. Each must quote a log line verbatim. Escalation stays on, and a denylist rejects any suggestion containing an operational verb.
+- **Band bridge (off by default):** see [BAND.md](docs/BAND.md). It has been tested against a mock only.
 
 Press Ctrl+C in each terminal to stop. Keep all servers on loopback. This single-user demo has no authentication. Only enter invented alerts, logs and outcomes. The approval checkbox records a human assertion in the simulation.
 
@@ -116,4 +121,4 @@ npm.cmd --prefix frontend run test:demo
 
 ## Hackathon handoff
 
-See the [60-second script](docs/DEMO_SCRIPT.md), [memory and architecture](docs/ARCHITECTURE.md), [evaluation](docs/EVALUATION.md), [API](docs/API.md), [data model](docs/DATA_MODEL.md), [requirements](docs/PRD.md) and [open questions](docs/OPEN_QUESTIONS.md). Prepare the GitHub repository, live walkthrough, demo recording and memory explanation. Each participant also owes an article, social post and video under the missing guide. Band AI desktop remains an organizer requirement.
+See the [60-second script](docs/DEMO_SCRIPT.md), [memory and architecture](docs/ARCHITECTURE.md), [evaluation](docs/EVALUATION.md), [API](docs/API.md), [data model](docs/DATA_MODEL.md), [Band](docs/BAND.md), [requirements](docs/PRD.md) and [open questions](docs/OPEN_QUESTIONS.md). Prepare the GitHub repository, live walkthrough, demo recording and memory explanation. Each participant also owes an article, social post and video under the missing guide. Band remains an organizer requirement: the bridge exists behind a flag, but has not been run live (see docs/BAND.md).

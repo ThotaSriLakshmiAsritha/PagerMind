@@ -21,3 +21,10 @@ Preset severity is a UI hint. INC-104 and INC-097 describe settlement-related co
 ## Evaluation
 
 Each case has a unique alert title, logs, expected cause or null, and acceptable evidence IDs. A null cause expects escalation. Each mode records the engine, model, fallback reason, top cause, cited IDs, escalation, exact correctness, evidence hit and routing correctness. Unscored fields are null. Metrics are integer passed/total pairs.
+
+## Fields added on demo-prep
+
+- **Incident**: `cause_key` (optional, `^[a-z0-9_]{3,60}$`, groups reworded causes), `supersedes` (optional `INC-…`, retires an older record), `similarity` (set from Hindsight's cosine at recall time, never stored).
+- **Resolution / approval edits**: optional `cause_key` and `supersedes`.
+- **Result**: `evidence_tier`, `families`, `failed_fix_warnings`, `warnings`, `unverified_hypotheses`.
+- **Incident IDs**: `INC-` plus the first 10 hex characters of SHA-256 over the normalized alert, normalized logs, and cause key (or root cause). The same failure re-approved with different notes keeps one ID.
