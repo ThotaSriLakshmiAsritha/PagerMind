@@ -19,7 +19,8 @@ import {
   Terminal,
   TriangleAlert,
 } from "lucide-react";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import "./style.css";
 import {
   api,
@@ -183,9 +184,9 @@ function App() {
   const cited = comparison?.memory?.evidence.map((r) => r.incident_id);
   const unavailable = health?.error || comparison?.error;
   return (
-    <>
-      <header>
-        <div className="wrap top">
+    <div className="shell">
+      <header className="side">
+        <div className="top">
           <div className="logo">
             <span>
               <Activity size={23} strokeWidth={2.6} />
@@ -571,7 +572,7 @@ function App() {
           </>
         )}
       </main>
-    </>
+    </div>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
