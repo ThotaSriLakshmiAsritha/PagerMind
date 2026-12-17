@@ -96,7 +96,7 @@ export function Review({
           />
         </label>
         <label>
-          Cause signature (log pattern that confirmed this cause, one per line)
+          Cause signatures (log patterns that would confirm this cause, one per line; any one confirms)
           <textarea
             aria-label="Cause signature"
             value={signature}

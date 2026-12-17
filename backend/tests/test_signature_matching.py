@@ -34,3 +34,19 @@ def test_does_not_match(logs, pattern):
 def test_stopwords_and_ids_in_the_pattern_are_ignored():
     assert signature_hit(rec("the settlement of the lease"), "settlement worker leases idle") == "the settlement of the lease"
     assert signature_hit(rec("the of and"), "anything at all") is None  # nothing left to match
+
+
+def test_any_one_of_several_signatures_confirms():
+    from backend.app.models import Incident
+    from backend.app.signatures import signature_hit
+
+    r = Incident(incident_id="INC-T01", alert="Pool full", logs="db_pool full", root_cause="Settlement holds connections",
+                 resolution="Released leases.", source="seed", date="2026-12-01", cause_signature=["settlement lease", "settlement holds connections"])
+    assert signature_hit(r, "settlement worker holds 40 connections") == "settlement holds connections"
+    assert signature_hit(r, "db_pool full, worker=settlement") is None
+
+
+def test_every_seed_has_at_least_two_signatures():
+    from backend.app.eval_dataset import EVAL_SEEDS
+
+    assert all(len(r.cause_signature) >= 2 for r in EVAL_SEEDS)

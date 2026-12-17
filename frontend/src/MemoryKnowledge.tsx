@@ -251,7 +251,7 @@ export function MemoryKnowledge({
                         />
                       </label>
                       <label>
-                        Cause signature (one log pattern per line)
+                        Cause signatures (one log pattern per line; any one confirms)
                         <textarea
                           aria-label="Cause signature"
                           rows={2}

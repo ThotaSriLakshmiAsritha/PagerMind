@@ -22,7 +22,7 @@ TLS = "Expired partner TLS bundle in the webhook truststore"
 EXTRA_SEEDS = [
     Incident(
         incident_id="INC-075",
-        cause_signature=["truststore certificate expired"],
+        cause_signature=["truststore certificate expired", "ca bundle expired", "certificate verify failed: certificate has expired", "x509: certificate has expired or is not yet valid"],
         alert="Partner webhook TLS failure",
         logs="tls handshake failed partner webhook truststore certificate expired",
         root_cause=TLS,
@@ -33,7 +33,7 @@ EXTRA_SEEDS = [
     ),
     Incident(
         incident_id="INC-070",
-        cause_signature=["refund deadlock"],
+        cause_signature=["refund deadlock", "deadlock detected refund"],
         alert="Refund batch stuck",
         logs="refund batch waiting on ledger lock for 600s",
         root_cause="Refund worker deadlock on ledger rows",
@@ -43,7 +43,7 @@ EXTRA_SEEDS = [
     ),
     Incident(
         incident_id="INC-071",
-        cause_signature=["reconciliation lock"],
+        cause_signature=["reconciliation lock", "reconciliation holds lock"],
         alert="Refund batch stuck",
         logs="refund batch waiting on ledger lock for 540s",
         root_cause="Nightly ledger reconciliation holding table locks",
@@ -133,6 +133,7 @@ CURVE = [
 
 HELDOUT_PATH = Path(__file__).resolve().parents[2] / "eval" / "heldout.json"
 LOOKALIKES_V2_PATH = HELDOUT_PATH.with_name("heldout_lookalikes_v2.json")
+HELDOUT_V3_PATH = HELDOUT_PATH.with_name("heldout_v3.json")
 
 
 def load_heldout(path: Path = HELDOUT_PATH) -> list[Case]:
@@ -150,4 +151,6 @@ def case_set(name: str) -> list[Case]:
         return load_heldout()
     if name == "lookalikes_v2":
         return load_heldout(LOOKALIKES_V2_PATH)
+    if name == "heldout_v3":
+        return load_heldout(HELDOUT_V3_PATH)
     raise ValueError(f"Unknown evaluation set: {name}")

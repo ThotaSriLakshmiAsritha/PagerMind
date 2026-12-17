@@ -46,7 +46,7 @@ REWORDINGS = [
 SEEDS = [
     Incident(
         incident_id="INC-104",
-        cause_signature=["settlement lease", "settlement connection"],
+        cause_signature=["settlement lease", "settlement connection", "settlement idle connection", "settlement holds connections"],
         alert="Checkout DB pool exhausted",
         logs="db_pool acquire timeout active 50/50 worker settlement checkout 503",
         root_cause="Settlement worker holds idle connections",
@@ -57,7 +57,7 @@ SEEDS = [
     ),
     Incident(
         incident_id="INC-097",
-        cause_signature=["settlement lease", "settlement connection"],
+        cause_signature=["settlement lease", "settlement connection", "settlement idle connection", "settlement holds connections"],
         alert="Checkout latency during settlement",
         logs="settlement worker db_pool acquire timeout active 48/48",
         root_cause="Settlement worker holds idle connections",
@@ -68,7 +68,7 @@ SEEDS = [
     ),
     Incident(
         incident_id="INC-088",
-        cause_signature=["retry burst", "retry storm", "no backoff", "without backoff"],
+        cause_signature=["retry burst", "retry storm", "no backoff", "without backoff", "backoff disabled", "retry limit disabled"],
         alert="Gateway quota exceeded",
         logs="gateway retry burst HTTP 429 provider quota",
         root_cause="Unbounded gateway retries",
@@ -78,7 +78,7 @@ SEEDS = [
     ),
     Incident(
         incident_id="INC-081",
-        cause_signature=["consumer stalled partition"],
+        cause_signature=["consumer stalled partition", "partition consumer stuck", "partition consumer hung"],
         alert="Webhook backlog",
         logs="webhook queue lag consumer stalled partition",
         root_cause="Stalled webhook partition consumer",
