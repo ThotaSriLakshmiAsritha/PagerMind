@@ -6,6 +6,7 @@ import {
   systemLabel,
   type Evaluation,
   type LearningCurveReport,
+  type Outcomes,
   type Ratio,
   type SystemName,
 } from "./api";
@@ -17,9 +18,16 @@ const metrics: [string, string, string][] = [
   ["top_cause", "Confirmed exact cause (answered, not escalated)", "higher"],
   ["recall_at_3", "Right past incident in the top 3", "higher"],
   ["family", "Right failure family", "higher"],
-  ["escalation", "Right call on whether to escalate", "higher"],
   ["confident_wrong", "Confidently wrong (not escalated, wrong answer)", "lower"],
-  ["escalated_right_candidate", "Escalated, right past cause shown as unconfirmed candidate", "info"],
+];
+
+// Each case is in exactly one bucket; the counts sum to the set size.
+const buckets: [keyof Outcomes, string][] = [
+  ["confirmed_correct", "Confirmed correct"],
+  ["escalated_right_surfaced", "Escalated, right cause surfaced in the top candidates"],
+  ["correctly_escalated", "Correctly escalated (case expects escalation: novel, conflict, look-alike)"],
+  ["escalated_not_surfaced", "Escalated without the right cause surfaced"],
+  ["confident_wrong", "Confidently wrong"],
 ];
 
 const outcomeText = {
@@ -99,6 +107,11 @@ function SetReport({ report }: { report: Evaluation }) {
   if (!report.systems) return null;
   return (
           <>
+            {report.label && (
+              <p className="runLabel" data-testid="run-label">
+                <b>{report.label}</b>
+              </p>
+            )}
             <p className="framing" data-testid="framing">
               Memory surfaces the right past incident; it confirms only when
               today's logs prove it, otherwise it escalates with the confirming
@@ -118,7 +131,7 @@ function SetReport({ report }: { report: Evaluation }) {
                   <tr key={key}>
                     <td>
                       {label}
-                      <small>{better === "info" ? "cost of the confirmation gate" : `${better} is better`}</small>
+                      <small>{better} is better</small>
                     </td>
                     {systems.map((s) => (
                       <td key={s}>
@@ -127,6 +140,18 @@ function SetReport({ report }: { report: Evaluation }) {
                           : "n/a"}
                       </td>
                     ))}
+                  </tr>
+                ))}
+                {buckets.map(([key, label]) => (
+                  <tr key={key} data-testid="outcome-row">
+                    <td>
+                      Outcome: {label}
+                      <small>one bucket per case</small>
+                    </td>
+                    {systems.map((s) => {
+                      const o = report.systems![s].outcomes;
+                      return <td key={s}>{o ? `${o[key]} / ${o.total}` : "n/a"}</td>;
+                    })}
                   </tr>
                 ))}
                 <tr>
@@ -149,6 +174,9 @@ function SetReport({ report }: { report: Evaluation }) {
                       <strong>{label}:</strong> {report.denominators![key] ?? "n/a"}
                     </li>
                   ))}
+                  <li>
+                    <strong>Outcome breakdown:</strong> {report.denominators!.outcomes ?? "n/a"}
+                  </li>
                 </ul>
               </div>
             )}

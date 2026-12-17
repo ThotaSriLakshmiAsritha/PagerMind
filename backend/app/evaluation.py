@@ -13,7 +13,7 @@ from collections import Counter
 from statistics import median
 from uuid import uuid4
 
-from .denominators import denominator_notes
+from .denominators import denominator_notes, outcome_breakdown
 from .eval_dataset import CURVE, EVAL_SEEDS, case_set
 from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
@@ -22,6 +22,9 @@ from .service import diagnose, suggest_signature, terms
 from .text import normalize_log_template
 
 SYSTEMS = ("no_memory", "keyword_rag", "hindsight")
+# The held-out set's blind run (eval/runs/heldout-2026-12-17.json) was before the
+# confirmation fix; any run of it with current code is no longer blind.
+SET_LABELS = {"heldout": "after confirmation fix (not blind)"}
 
 
 # --- keyword RAG baseline ---------------------------------------------------
@@ -72,6 +75,7 @@ def measure(case, result: Result, ms: float) -> dict:
     ids = [r.incident_id for r in result.evidence]
     return {
         "top": next(iter(result.hypotheses), None),
+        "candidates": list(result.hypotheses[:3]),
         "engine": result.engine,
         "model": result.model,
         "fallback_reason": result.fallback_reason,
@@ -108,13 +112,8 @@ def summarize(rows: list[dict]) -> dict:
         "right_cause_first": ratio([r["top"] == r["_expected"] for r in with_answer]),
         "recall_at_3": ratio([r["recall3"] for r in rows]),
         "family": ratio([r["family_ok"] for r in rows]),
-        "escalation": ratio([r["escalated"] == (r["_expected"] is None) for r in rows]),
         "confident_wrong": ratio([r["outcome"] == "confident_wrong" for r in rows]),
-        # The cost of the cause-signature gate: escalated, but memory still
-        # showed the right past cause as an unconfirmed candidate.
-        "escalated_right_candidate": ratio(
-            [r["escalated"] and r["top"] == r["_expected"] for r in with_answer]
-        ),
+        "outcomes": outcome_breakdown([{"s": r, "expected": r["_expected"]} for r in rows], "s"),
         "latency_ms": {
             "p50": round(median(times), 1) if times else None,
             "p95": round(times[min(len(times) - 1, int(len(times) * 0.95))], 1) if times else None,
@@ -188,6 +187,7 @@ async def evaluate(memory_factory=None, triage: GroqTriage | None = None, set_na
         }
     return {
         "set": set_name,
+        "label": SET_LABELS.get(set_name),
         "groq_key": bool(triage._key),
         "groq_replies": triage.calls,
         "groq_rate_limited_retries": triage.rate_limited,

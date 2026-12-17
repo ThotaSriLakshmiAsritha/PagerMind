@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from backend.app.denominators import denominator_notes  # noqa: E402  dependency-free
+from backend.app.denominators import BUCKETS, denominator_notes, outcome_breakdown  # noqa: E402  dependency-free
 
 RUNS = Path(__file__).parent / "runs"
 SYSTEMS = (("no_memory", "No memory"), ("keyword_rag", "Keyword RAG (BM25)"), ("hindsight", "Hindsight"))
@@ -18,16 +18,18 @@ METRICS = [
     ("top_cause", "Confirmed exact cause (answered, not escalated)"),
     ("recall_at_3", "Right past incident in top 3"),
     ("family", "Right failure family"),
-    ("escalation", "Right escalation call"),
     ("confident_wrong", "Confidently wrong (lower is better)"),
-    ("escalated_right_candidate", "Escalated, right cause shown as unconfirmed candidate"),
 ]
+OUTCOMES_NOTE = ("Outcome breakdown: each case is in exactly one bucket. \"Surfaced\" means the right cause is among the "
+                 "top 3 hypotheses; runs saved before candidates were recorded only have the #1 hypothesis, so for them "
+                 "it means ranked #1.")
 
 
 def with_derived(run):
     """Add metrics introduced after a run was saved, computed from its own rows."""
     for name, _ in SYSTEMS:
         summary = run["systems"][name]
+        summary["outcomes"] = outcome_breakdown(run["cases"], name)  # always recomputed from the rows
         if "right_cause_first" not in summary:
             rows = [c for c in run["cases"] if c["expected"] is not None]
             passed = sum(1 for c in rows if c[name]["top"] == c["expected"])
@@ -56,6 +58,7 @@ def set_table(run):
         if key not in run["systems"]["hindsight"]:
             continue  # metric added after this run
         out.append(f"| {label} | " + " | ".join(fmt(run["systems"][s][key]) for s, _ in SYSTEMS) + " |")
+    out += outcome_rows([(run, s) for s, _ in SYSTEMS])
     out.append("| Latency p50 / p95 | " + " | ".join(
         f'{run["systems"][s]["latency_ms"]["p50"]} / {run["systems"][s]["latency_ms"]["p95"]} ms' for s, _ in SYSTEMS) + " |")
     out.append("")
@@ -64,7 +67,17 @@ def set_table(run):
     for key, label in METRICS:
         if key in run["systems"]["hindsight"]:
             out.append(f"- {label}: {notes[key]}")
+    out.append(f"- {OUTCOMES_NOTE} {notes['outcomes']}")
     return "\n".join(out)
+
+
+def outcome_rows(cols):
+    """cols: (run, system) per column. One row per bucket, then the check that they sum to the set size."""
+    out = []
+    for key, label in BUCKETS:
+        out.append(f"| Outcome: {label} | " + " | ".join(
+            f'{r["systems"][s]["outcomes"][key]}/{r["systems"][s]["outcomes"]["total"]}' for r, s in cols) + " |")
+    return out
 
 
 def paired_table(rules, groq):
@@ -77,6 +90,7 @@ def paired_table(rules, groq):
             continue
         out.append(f"| {label} | " + " | ".join(
             f'{r["systems"][s][key]["passed"]}/{r["systems"][s][key]["total"]}' for s, _, r in cols) + " |")
+    out += outcome_rows([(r, s) for s, _, r in cols])
 
     def engines(r, s):
         e = r["systems"][s].get("engines")
@@ -101,6 +115,23 @@ def before_after(before, after, metrics):
                 b, a = f'{b}/{before["systems"][s]["total"]}', f'{a}/{after["systems"][s]["total"]}'
             cells.append(f"{b} → {a}")
         out.append(f"| {label} | " + " | ".join(cells) + " |")
+    if all("outcomes" in r["systems"]["hindsight"] for r in (before, after)):
+        for key, label in BUCKETS:
+            out.append(f"| Outcome: {label} | " + " | ".join(
+                f'{before["systems"][s]["outcomes"][key]} → {after["systems"][s]["outcomes"][key]}' for s, _ in SYSTEMS) + " |")
+    return "\n".join(out)
+
+
+def labelled_columns(runs):
+    """runs: (label, run) pairs of the same set, shown as separate columns per system. Never merged."""
+    cols = [(s, l, lab, r) for s, l in SYSTEMS for lab, r in runs]
+    out = ["| Metric | " + " | ".join(f"{l}, {lab}" for _, l, lab, _ in cols) + " |", "|---|" + "---:|" * len(cols)]
+    for key, label in METRICS:
+        if any(key not in r["systems"]["hindsight"] for _, r in runs):
+            continue
+        out.append(f"| {label} | " + " | ".join(
+            f'{r["systems"][s][key]["passed"]}/{r["systems"][s][key]["total"]}' for s, _, _, r in cols) + " |")
+    out += outcome_rows([(r, s) for s, _, _, r in cols])
     return "\n".join(out)
 
 
@@ -130,6 +161,10 @@ def load(name):
 def _parts():
     main, held, curve = load("main-2026-12-17.json"), load("heldout-2026-12-17.json"), load("curve-2026-12-17.json")
     parts = {"main": set_table(main), "heldout": set_table(held), "heldout_cases": case_table(held), "curve": curve_table(curve)}
+    if (RUNS / "heldout-after-fix-2026-12-17.json").exists():
+        after = load("heldout-after-fix-2026-12-17.json")
+        parts["heldout_after_fix"] = labelled_columns([("original run, before fix (blind)", held), (after["label"], after)])
+        parts["heldout_after_fix_cases"] = case_table(after)
     if (RUNS / "heldout-groq-2026-12-17.json").exists():
         held_groq = load("heldout-groq-2026-12-17.json")
         parts["heldout_groq"] = set_table(held_groq)
@@ -141,7 +176,7 @@ def _parts():
     if (RUNS / "main-sigmatch-2026-12-17.json").exists():
         mf, ms = load("main-after-fix-2026-12-17.json"), load("main-sigmatch-2026-12-17.json")
         cf, cs = load("curve-after-fix-2026-12-17.json"), load("curve-sigmatch-2026-12-17.json")
-        parts["main_sigmatch_ba"] = before_after(mf, ms, [m for m in METRICS if m[0] != "escalated_right_candidate"])
+        parts["main_sigmatch_ba"] = before_after(mf, ms, METRICS)
         parts["curve_sigmatch_ba"] = before_after(cf, cs, [("right", "Right (correct + right escalations)"), ("correct", "Correct"),
                                                           ("abstained", "Missed"), ("confident_wrong", "Confidently wrong")])
     if (RUNS / "main-groq-2026-12-17.json").exists() and (RUNS / "main-groq-2026-12-17.json").stat().st_size:
@@ -161,7 +196,10 @@ DOCS = Path(__file__).resolve().parents[1] / "docs"
 def _number(match) -> str:
     """{{n:<run file stem>:<system>:<metric>}} -> "passed/total" from that run."""
     run = load(match.group(1) + ".json")
-    value = run["systems"][match.group(2)][match.group(3)]
+    system = run["systems"][match.group(2)]
+    if match.group(3).startswith("outcomes."):
+        return f'{system["outcomes"][match.group(3).split(".", 1)[1]]}/{system["outcomes"]["total"]}'
+    value = system[match.group(3)]
     if isinstance(value, dict):
         return f'{value["passed"]}/{value["total"]}'
     return f'{value}/{run["systems"][match.group(2)]["total"]}'

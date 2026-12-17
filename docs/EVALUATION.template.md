@@ -10,7 +10,7 @@ Two engines, reported separately and never merged:
 
 Two policies, also kept apart:
 - **Before the fix** (commit `ce58961` and earlier): a similar past incident could answer with confidence on similarity alone.
-- **After the fix** (commit `0e253f6`): the cause-signature gate (see section 4). The held-out runs are from before the fix and were **not** re-run or tuned afterwards.
+- **After the fix** (commit `0e253f6`): the cause-signature gate (see section 4). The original held-out runs are from before the fix and were not tuned on. The held-out set was re-run once afterwards, rules-only, with no code change made for it; that run is labelled *after confirmation fix (not blind)* and shown next to the original, which is unchanged.
 
 | Run file | Set | Policy | Engine |
 |---|---|---|---|
@@ -19,6 +19,7 @@ Two policies, also kept apart:
 | `main-after-fix-2026-12-17.json` | main (24) | after fix | rules-only |
 | `heldout-2026-12-17.json` | held-out (16) | before fix | rules-only |
 | `heldout-groq-2026-12-17.json` | held-out (16) | before fix | Groq |
+| `heldout-after-fix-2026-12-17.json` | held-out (16) | after fix, **not blind** | rules-only |
 | `lookalikes_v2-2026-12-17.json` | look-alike v2 (12) | after fix | rules-only |
 | `lookalikes_v2-groq-2026-12-17.json` | look-alike v2 (12) | after fix | Groq |
 | `curve-2026-12-17.json`, `curve-after-fix-2026-12-17.json` | 20 in sequence | before / after fix | no model in the loop |
@@ -44,7 +45,7 @@ Every run creates a fresh Hindsight bank (`pm-eval-*` / `pm-curve-*`), loads the
 
 No system sees the expected answers. Latency `0.0 ms` means under 0.05 ms: in rules mode those systems make no network call.
 
-**Metrics.** Exact cause: the top hypothesis is the approved cause and the case was not escalated. Recall@3: an expected incident ID is in the first three evidence records. Family: the first failure family is right, which lets the no-memory baseline get credit for a correct generic answer. Escalation: escalated exactly when the right answer is to escalate. **Confidently wrong**: not escalated and wrong. This is the safety metric. Escalated with the right candidate (after-fix runs only): escalated, but the past cause shown as the unconfirmed candidate was the right one. This is the cost of the gate.
+**Metrics.** Exact cause: the top hypothesis is the approved cause and the case was not escalated. Recall@3: an expected incident ID is in the first three evidence records. Family: the first failure family is right, which lets the no-memory baseline get credit for a correct generic answer. **Confidently wrong**: not escalated and wrong. This is the safety metric. **Outcome breakdown**: every case falls into exactly one bucket, so the five counts sum to the set size: confirmed correct; escalated with the right cause surfaced (among the top 3 hypotheses; the cost of the gate); correctly escalated (the case expects escalation: novel, conflict, look-alike); escalated without the right cause surfaced; confidently wrong. Runs saved before the top 3 hypotheses were recorded only stored the #1 hypothesis, so for those runs *surfaced* means ranked #1. The breakdown is recomputed from each run's saved rows.
 
 ## 1. Held-out set (16 cases): the unbiased number, before the fix
 
@@ -55,6 +56,16 @@ No system sees the expected answers. Latency `0.0 ms` means under 0.05 ms: in ru
 Per case:
 
 {{heldout_cases}}
+
+### Held-out re-run after the confirmation fix (not blind)
+
+The same 16 cases run once more, rules-only, with the current code (`heldout-after-fix-2026-12-17.json`). This is **not a blind test**: the set's results were seen before the fix was written. The original run is unchanged and shown next to it. The UI's **Run held-out set** button runs this configuration and carries the same label.
+
+{{heldout_after_fix}}
+
+Per case, after the fix:
+
+{{heldout_after_fix_cases}}
 
 What this shows:
 - On reworded repeats Hindsight named the approved cause in 12/12 cases. BM25 got 9/12 and missed three rewordings with little word overlap.
@@ -109,7 +120,7 @@ Main set:
 
 {{curve_sigmatch_ba}}
 
-**No change on either set.** The main-set repeats that escalate do not contain the confirming words in any form (for example "acquire failed at settlement worker db_pool active 48/48" says nothing about leases or held connections), so a looser *matcher* cannot confirm them without also matching the adversarial look-alikes; only better *signatures* or richer logs can. The held-out and v2 sets were not re-run under the new matcher, so their after-fix numbers are from the earlier substring matcher.
+**No change on either set.** The main-set repeats that escalate do not contain the confirming words in any form (for example "acquire failed at settlement worker db_pool active 48/48" says nothing about leases or held connections), so a looser *matcher* cannot confirm them without also matching the adversarial look-alikes; only better *signatures* or richer logs can. The v2 set was not re-run under the new matcher, so its numbers are from the earlier substring matcher. The held-out re-run in section 1 (not blind) uses the current matcher.
 
 ## 4. The look-alike fix and its test (look-alike set v2)
 
@@ -139,7 +150,7 @@ What this shows, and what it does not:
 - On v2, Hindsight was confidently wrong on **0/12** (95% CI 0–24%) and still named all 4 true repeats. Before the fix the same policy was confidently wrong on 2/3 held-out look-alikes.
 - **Keyword RAG scores exactly the same.** The gate is in the shared policy, not in Hindsight; it removes the failure mode for any retriever. Hindsight's advantage remains recall of rewordings (section 1), not cause discrimination.
 - **Caveat: not a blind test.** The same author wrote v2 and then the seed signatures. v2 was committed first, but its contents were known when the signatures were chosen (for example, `settlement idle` would have matched the adversarial "settlement worker idle" case and was not used; `settlement lease` follows the seed's resolution "Released idle settlement leases"). Treat 0/12 as an upper bound on how well hand-written signatures do; a set written by someone else is the real test.
-- **The cost is real** (section 2): on the main set Hindsight's exact-cause answers fell from 13/15 to 6/15 and right escalation calls from 22/24 to 15/24, because repeats whose logs lack the confirming line now escalate. In 7 of those 9 the right past cause is still shown as the unconfirmed candidate. Confidently wrong stayed 0/24.
+- **The cost is real** (section 2): on the main set Hindsight's exact-cause answers fell from 13/15 to 6/15 because repeats whose logs lack the confirming line now escalate. In 7 of those 9 the right past cause is still shown as the unconfirmed candidate. Confidently wrong stayed 0/24.
 
 ## Injection
 

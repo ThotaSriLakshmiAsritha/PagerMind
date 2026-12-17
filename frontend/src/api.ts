@@ -125,14 +125,21 @@ export const systemLabel: Record<SystemName, string> = {
   hindsight: "Hindsight",
 };
 export type Ratio = { passed: number; total: number; ci95: number[] | null };
+export type Outcomes = {
+  confirmed_correct: number;
+  escalated_right_surfaced: number;
+  correctly_escalated: number;
+  escalated_not_surfaced: number;
+  confident_wrong: number;
+  total: number;
+};
 export type SystemSummary = {
   top_cause: Ratio;
   right_cause_first?: Ratio;
   recall_at_3: Ratio;
   family: Ratio;
-  escalation: Ratio;
   confident_wrong: Ratio;
-  escalated_right_candidate?: Ratio;
+  outcomes?: Outcomes;
   latency_ms: { p50: number | null; p95: number | null };
 };
 export type Measurement = Origin & {
@@ -145,6 +152,7 @@ export type Measurement = Origin & {
 };
 export type Evaluation = {
   set: "main" | "heldout" | "lookalikes_v2";
+  label?: string | null;
   bank_id: string | null;
   error: string | null;
   kinds: Record<string, number>;
