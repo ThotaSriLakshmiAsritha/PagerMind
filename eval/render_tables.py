@@ -7,6 +7,9 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from backend.app.denominators import denominator_notes  # noqa: E402  dependency-free
+
 RUNS = Path(__file__).parent / "runs"
 SYSTEMS = (("no_memory", "No memory"), ("keyword_rag", "Keyword RAG (BM25)"), ("hindsight", "Hindsight"))
 METRICS = [
@@ -30,6 +33,11 @@ def set_table(run):
         out.append(f"| {label} | " + " | ".join(fmt(run["systems"][s][key]) for s, _ in SYSTEMS) + " |")
     out.append("| Latency p50 / p95 | " + " | ".join(
         f'{run["systems"][s]["latency_ms"]["p50"]} / {run["systems"][s]["latency_ms"]["p95"]} ms' for s, _ in SYSTEMS) + " |")
+    out.append("")
+    out.append("Denominators:")
+    notes = denominator_notes(run["cases"])
+    for key, label in METRICS:
+        out.append(f"- {label}: {notes[key]}")
     return "\n".join(out)
 
 

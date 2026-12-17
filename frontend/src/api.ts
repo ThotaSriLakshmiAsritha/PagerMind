@@ -141,6 +141,7 @@ export type Evaluation = {
   error: string | null;
   kinds: Record<string, number>;
   systems: Record<SystemName, SystemSummary> | null;
+  denominators?: Record<string, string>;
   cases: ({
     kind: string;
     alert: string;

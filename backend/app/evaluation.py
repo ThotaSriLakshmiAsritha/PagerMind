@@ -13,6 +13,7 @@ from collections import Counter
 from statistics import median
 from uuid import uuid4
 
+from .denominators import denominator_notes
 from .eval_dataset import CURVE, EVAL_SEEDS, case_set
 from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
@@ -176,6 +177,7 @@ async def evaluate(memory_factory=None, triage: GroqTriage | None = None, set_na
         "error": error,
         "cases": rows,
         "systems": systems,
+        "denominators": denominator_notes(rows) if systems else {},
         "kinds": dict(Counter(c.kind for c in cases)),
     }
 

@@ -41,6 +41,13 @@ Latency `0.0 ms` means under 0.05 ms: in rules mode those systems make no networ
 | Confidently wrong (lower is better) | 13/24 (95% CI 35–72%) | 0/24 (95% CI 0–14%) | 0/24 (95% CI 0–14%) |
 | Latency p50 / p95 | 0.0 / 0.0 ms | 0.0 / 0.0 ms | 20.5 / 25.0 ms |
 
+**Why the denominators differ** (generated from the run file):
+- Exact cause (cases with a known answer): 15/24: counted only on cases with one approved cause. Excluded 9 whose right answer is to escalate: "Checkout errors and throttling" (cascade); "Webhook retries throttled" (cascade); "Refund batch stuck" (conflict); "Refunds delayed" (conflict); "Payment anomaly" (novel); "Receipt export delayed" (novel); "DNS resolution failing" (novel); "Export disk almost full" (novel); "PDF worker crashing" (novel).
+- Right past incident in top 3: 15/24: counted only on cases with a known past incident to find. Excluded 9: "Checkout errors and throttling" (cascade); "Webhook retries throttled" (cascade); "Refund batch stuck" (conflict); "Refunds delayed" (conflict); "Payment anomaly" (novel); "Receipt export delayed" (novel); "DNS resolution failing" (novel); "Export disk almost full" (novel); "PDF worker crashing" (novel).
+- Right failure family: 15/24: counted only on cases that belong to one of the four failure families. Excluded 9 with no single family (cascades span two; novel alerts and ledger-lock conflicts are in none): "Checkout errors and throttling" (cascade); "Webhook retries throttled" (cascade); "Refund batch stuck" (conflict); "Refunds delayed" (conflict); "Payment anomaly" (novel); "Receipt export delayed" (novel); "DNS resolution failing" (novel); "Export disk almost full" (novel); "PDF worker crashing" (novel).
+- Right escalation call: 24/24: every case counts.
+- Confidently wrong (lower is better): 24/24: every case counts.
+
 ## 2. Held-out set (16 cases): the unbiased number
 
 `eval/heldout.json` was written and committed (commit 7bf3720) before it was run, and it was run exactly once with unchanged thresholds (`eval/runs/heldout-2026-12-17.json`). Afterwards, a unit test for the memory-diff feature exposed an unrelated classifier bug: "stalled" counted as a strong queue signal, so "receipt export stalled" looked like a queue problem. It was demoted to a weak signal. That change was not tuned on the held-out set. The held-out set was re-run once to check, and every count was identical (`eval/runs/heldout-2026-12-17-rerun-after-stalled-fix.json`). The main-set and curve tables below are from after the fix. Only the no-memory and keyword-RAG rows changed. It has 13 reworded repeats (new wording, timestamps, IDs and log order; one is a reworded refund conflict whose right answer is to escalate) and 3 look-alike negatives with a different root cause, where the right answer is to escalate.
@@ -53,6 +60,13 @@ Latency `0.0 ms` means under 0.05 ms: in rules mode those systems make no networ
 | Right escalation call | 11/16 (95% CI 44–86%) | 10/16 (95% CI 39–82%) | 14/16 (95% CI 64–97%) |
 | Confidently wrong (lower is better) | 13/16 (95% CI 57–93%) | 3/16 (95% CI 7–43%) | 2/16 (95% CI 3–36%) |
 | Latency p50 / p95 | 0.0 / 0.0 ms | 0.0 / 0.0 ms | 23.5 / 38.7 ms |
+
+**Why the denominators differ** (generated from the run file):
+- Exact cause (cases with a known answer): 12/16: counted only on cases with one approved cause. Excluded 4 whose right answer is to escalate: "Refund run hung behind locks" (reworded); "Checkout DB pool exhausted by analytics query" (negative); "Provider 429s after marketing campaign" (negative); "Webhook backlog from slow partner endpoint" (negative).
+- Right past incident in top 3: 12/16: counted only on cases with a known past incident to find. Excluded 4: "Refund run hung behind locks" (reworded); "Checkout DB pool exhausted by analytics query" (negative); "Provider 429s after marketing campaign" (negative); "Webhook backlog from slow partner endpoint" (negative).
+- Right failure family: 15/16: counted only on cases that belong to one of the four failure families. Excluded 1 with no single family (cascades span two; novel alerts and ledger-lock conflicts are in none): "Refund run hung behind locks" (reworded).
+- Right escalation call: 16/16: every case counts.
+- Confidently wrong (lower is better): 16/16: every case counts.
 
 Per case:
 

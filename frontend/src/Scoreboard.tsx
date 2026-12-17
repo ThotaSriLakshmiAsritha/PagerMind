@@ -131,6 +131,18 @@ function SetReport({ report }: { report: Evaluation }) {
                 </tr>
               </tbody>
             </table>
+            {report.denominators && Object.keys(report.denominators).length > 0 && (
+              <div className="denominators" data-testid="denominators">
+                <h4>Why the denominators differ</h4>
+                <ul>
+                  {metrics.map(([key, label]) => (
+                    <li key={key}>
+                      <strong>{label}:</strong> {report.denominators![key]}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <h4>Case breakdown</h4>
             <table>
               <thead>
