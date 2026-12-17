@@ -154,16 +154,29 @@ def _parts():
     return parts
 
 
+TEMPLATES = ("EVALUATION.template.md", "DEMO_SCRIPT.template.md")
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 
 
-def render_doc(parts) -> str:
-    """docs/EVALUATION.template.md with every {{part}} filled from the run files."""
-    text = (DOCS / "EVALUATION.template.md").read_text()
+def _number(match) -> str:
+    """{{n:<run file stem>:<system>:<metric>}} -> "passed/total" from that run."""
+    run = load(match.group(1) + ".json")
+    value = run["systems"][match.group(2)][match.group(3)]
+    if isinstance(value, dict):
+        return f'{value["passed"]}/{value["total"]}'
+    return f'{value}/{run["systems"][match.group(2)]["total"]}'
+
+
+def render_doc(parts, template: str = "EVALUATION.template.md") -> str:
+    """A docs template with every {{part}} and {{n:run:system:metric}} filled from the run files."""
+    import re
+
+    text = (DOCS / template).read_text()
+    text = re.sub(r"\{\{n:([^:}]+):([^:}]+):([^:}]+)\}\}", _number, text)
     for key, value in parts.items():
         text = text.replace("{{" + key + "}}", value.replace("Denominators:", "**Why the denominators differ** (generated from the run file):"))
     if "{{" in text:
-        raise SystemExit("Unfilled placeholder in EVALUATION.template.md")
+        raise SystemExit(f"Unfilled placeholder in {template}")
     return text
 
 
@@ -174,7 +187,9 @@ def all_parts():
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     if which == "--write":
-        (DOCS / "EVALUATION.md").write_text(render_doc(_parts()))
+        parts = _parts()
+        for name in TEMPLATES:
+            (DOCS / name.replace(".template", "")).write_text(render_doc(parts, name))
         sys.exit(0)
     parts = _parts()
     print(parts[which] if which in parts else "\n\n".join(parts.values()))

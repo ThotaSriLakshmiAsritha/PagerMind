@@ -53,5 +53,7 @@ def test_evaluation_doc_is_rendered_from_the_runs():
     spec = importlib.util.spec_from_file_location("render_tables", RUNS.parent / "render_tables.py")
     rt = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(rt)
-    doc = (RUNS.parents[1] / "docs" / "EVALUATION.md").read_text()
-    assert doc == rt.render_doc(rt.all_parts()), "run: python3 eval/render_tables.py --write"
+    parts = rt.all_parts()
+    for template in rt.TEMPLATES:
+        doc = (RUNS.parents[1] / "docs" / template.replace(".template", "")).read_text()
+        assert doc == rt.render_doc(parts, template), f"{template}: run python3 eval/render_tables.py --write"

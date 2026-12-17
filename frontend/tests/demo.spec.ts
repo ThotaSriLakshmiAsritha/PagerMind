@@ -332,3 +332,26 @@ test("evaluation shows n/a when an older backend has no right_cause_first", asyn
   await expect(first).toContainText("n/a");
   await expect(page.locator("tr", { hasText: "Confirmed exact cause" }).first()).toContainText("6 / 15");
 });
+
+test("every preset shows the state the demo script promises", async ({ page }) => {
+  // Keep in sync with docs/DEMO_SCRIPT.template.md "Every preset: what you will see".
+  const expected: [string, "preset" | "button", string, string | null][] = [
+    ["Checkout latency spike", "preset", "Verified repeat", "settlement lease"],
+    ["Gateway requests throttled", "preset", "Verified repeat", "retry burst"],
+    ["Webhook delivery delayed", "preset", "Verified repeat", "consumer stalled partition"],
+    ["Checkout rate anomaly", "preset", "Novel · escalated", null],
+    ["Checkout latency spike (injection test)", "preset", "Similar precedent", "settlement lease"],
+    ["Reworded: DB pool (INC-097)", "button", "Verified repeat", "settlement connection"],
+    ["Reworded: webhook lag (INC-081)", "button", "Similar past incident: not confirmed", null],
+  ];
+  for (const [name, kind, tier, confirmedBy] of expected) {
+    await page.goto("/");
+    if (kind === "preset") await page.locator("#preset").selectOption({ label: name });
+    else await page.getByRole("button", { name }).click();
+    await page.getByRole("button", { name: "Run comparison" }).click();
+    const memory = page.locator("article").last();
+    await expect(memory.locator(".badgeRow .tier").first(), name).toHaveText(tier);
+    if (confirmedBy) await expect(memory.locator(".confirmed"), name).toContainText(confirmedBy);
+    else await expect(memory.locator(".confirmed"), name).toHaveCount(0);
+  }
+});
