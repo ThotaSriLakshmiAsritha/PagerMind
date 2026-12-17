@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import time
+from pathlib import Path
 
 import httpx2
 from pydantic import BaseModel, ConfigDict
@@ -216,14 +217,82 @@ def _cache_key(body: dict) -> str:
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
 
+def _disk_path():
+    """Optional file cache (PAGERMIND_GROQ_CACHE), used by evaluation runs so a
+    re-run or a resumed run never spends the daily request quota twice."""
+    value = os.getenv("PAGERMIND_GROQ_CACHE", "").strip()
+    return Path(value) if value else None
+
+
+def _cache_get(key: str):
+    if key in _CACHE:
+        return _CACHE[key]
+    path = _disk_path()
+    if path and path.exists():
+        data = json.loads(path.read_text()).get(key)
+        if data is not None:
+            _CACHE[key] = data
+        return data
+    return None
+
+
+def _cache_put(key: str, data: dict):
+    if len(_CACHE) >= _CACHE_MAX:
+        _CACHE.pop(next(iter(_CACHE)))
+    _CACHE[key] = data
+    path = _disk_path()
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        stored = json.loads(path.read_text()) if path.exists() else {}
+        stored[key] = data
+        path.write_text(json.dumps(stored))
+
+
+def _cache_drop(key: str):
+    _CACHE.pop(key, None)
+    path = _disk_path()
+    if path and path.exists():
+        stored = json.loads(path.read_text())
+        if stored.pop(key, None) is not None:
+            path.write_text(json.dumps(stored))
+
+
 class GroqTriage:
     """Bound failures within a comparison or an entire evaluation run."""
 
-    def __init__(self, transport=None):
+    def __init__(self, transport=None, wait_on_rate_limit: float = 0.0):
         self._key = os.getenv("GROQ_API_KEY", "").strip()
         self._transport = transport
         self._disabled = None if self._key else "Groq key missing"
         self._failures = 0
+        # Evaluation runs wait out short per-minute 429s instead of falling back.
+        # The live demo keeps this at 0 and falls back at once.
+        self._wait = wait_on_rate_limit
+        self.calls = 0  # completed HTTP replies (any status except a waited-out 429)
+        self.rate_limited = 0  # 429s waited out and retried
+
+    async def _post(self, body: dict) -> dict:
+        for attempt in range(4):
+            async with (
+                asyncio.timeout(12),
+                httpx2.AsyncClient(transport=self._transport, timeout=10, trust_env=False) as client,
+            ):
+                response = await client.post(
+                    ENDPOINT, headers={"Authorization": f"Bearer {self._key}"}, json=body
+                )
+            if response.status_code == 429 and attempt < 3 and self._wait:
+                try:
+                    delay = float(response.headers.get("retry-after", "10"))
+                except ValueError:
+                    delay = 10.0
+                if delay <= self._wait:
+                    self.rate_limited += 1
+                    await asyncio.sleep(delay + 0.5)
+                    continue
+            self.calls += 1
+            response.raise_for_status()
+            return response.json()
+        raise AssertionError("unreachable")
 
     async def guess(self, alert: Alert, policy: Result) -> Result:
         """Novel alerts only: attach labelled guesses. Escalation never changes."""
@@ -250,19 +319,13 @@ class GroqTriage:
             },
         }
         try:
-            data = _CACHE.get(_cache_key(body))
+            data = _cache_get(_cache_key(body))
             if data is None:
-                async with (
-                    asyncio.timeout(12),
-                    httpx2.AsyncClient(transport=self._transport, timeout=10, trust_env=False) as client,
-                ):
-                    response = await client.post(
-                        ENDPOINT, headers={"Authorization": f"Bearer {self._key}"}, json=body
-                    )
-                    response.raise_for_status()
-                    data = response.json()
+                data = await self._post(body)
+                # Cache the raw reply even when validation rejects it, so the
+                # same rejection is reproducible without another request.
+                _cache_put(_cache_key(body), data)
             guesses = validated_guesses(data, alert)
-            _CACHE[_cache_key(body)] = data
         except httpx2.HTTPStatusError as exc:
             BREAKER.trip(exc.response.status_code, f"Groq HTTP {exc.response.status_code}",
                          exc.response.headers.get("retry-after"))
@@ -290,30 +353,18 @@ class GroqTriage:
         ]
         body = payload(alert, policy, checks)
         key = _cache_key(body)
-        if key in _CACHE:
+        cached = _cache_get(key)
+        if cached is not None:
             try:
-                return validated_result(_CACHE[key], alert, policy, checks)
+                return validated_result(cached, alert, policy, checks)
             except (ValueError, KeyError, TypeError, IndexError, AttributeError):
-                _CACHE.pop(key, None)
+                _cache_drop(key)
         try:
-            async with (
-                asyncio.timeout(12),
-                httpx2.AsyncClient(
-                    transport=self._transport, timeout=10, trust_env=False
-                ) as client,
-            ):
-                response = await client.post(
-                    ENDPOINT,
-                    headers={"Authorization": f"Bearer {self._key}"},
-                    json=body,
-                )
-                response.raise_for_status()
-                data = response.json()
-                result = validated_result(data, alert, policy, checks)
-                if len(_CACHE) >= _CACHE_MAX:
-                    _CACHE.pop(next(iter(_CACHE)))
-                _CACHE[key] = data
-                return result
+            data = await self._post(body)
+            result = validated_result(data, alert, policy, checks)
+            _cache_put(key, data)
+            self._failures = 0
+            return result
         except (TimeoutError, httpx2.TimeoutException):
             reason = "Groq timed out"
         except httpx2.HTTPStatusError as exc:
@@ -325,7 +376,11 @@ class GroqTriage:
         except httpx2.HTTPError:
             reason = "Groq connection failed"
         except (ValueError, KeyError, TypeError, IndexError, AttributeError):
-            reason = "Invalid Groq response"
+            # A reply that fails validation is a rejection, not an outage:
+            # fall back for this answer only and keep Groq on.
+            return policy.model_copy(
+                update={"engine": "fallback", "fallback_reason": "Invalid Groq response"}
+            )
         self._failures += 1
         if self._failures >= 2:
             self._disabled = "Groq paused after repeated errors"

@@ -41,6 +41,25 @@ def set_table(run):
     return "\n".join(out)
 
 
+def paired_table(rules, groq):
+    """Rules-only and Groq runs of the same set, side by side. Never merged."""
+    cols = [(s, l, r) for s, l in SYSTEMS for r in (rules, groq)]
+    head = " | ".join(f"{l} ({'rules' if r is rules else 'Groq'})" for _, l, r in cols)
+    out = [f"| Metric | {head} |", "|---|" + "---:|" * len(cols)]
+    for key, label in METRICS:
+        out.append(f"| {label} | " + " | ".join(
+            f'{r["systems"][s][key]["passed"]}/{r["systems"][s][key]["total"]}' for s, _, r in cols) + " |")
+
+    def engines(r, s):
+        e = r["systems"][s].get("engines")
+        if e is None:  # runs from before engine counts were recorded: count the rows
+            e = {k: sum(1 for c in r["cases"] if c[s]["engine"] == k) for k in ("groq", "fallback", "safety")}
+        return f'{e["groq"]} / {e["fallback"]} / {e["safety"]}'
+
+    out.append("| Answers from groq / fallback / safety | " + " | ".join(engines(r, s) for s, _, r in cols) + " |")
+    return "\n".join(out)
+
+
 def case_table(run):
     out = ["| Case | Kind | " + " | ".join(l for _, l in SYSTEMS) + " |", "|---|---|---|---|---|"]
     for c in run["cases"]:
@@ -67,4 +86,9 @@ if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     main, held, curve = load("main-2026-12-17.json"), load("heldout-2026-12-17.json"), load("curve-2026-12-17.json")
     parts = {"main": set_table(main), "heldout": set_table(held), "heldout_cases": case_table(held), "curve": curve_table(curve)}
+    if (RUNS / "heldout-groq-2026-12-17.json").exists():
+        held_groq = load("heldout-groq-2026-12-17.json")
+        parts["heldout_groq"] = set_table(held_groq)
+        parts["heldout_paired"] = paired_table(held, held_groq)
+        parts["heldout_groq_cases"] = case_table(held_groq)
     print(parts[which] if which in parts else "\n\n".join(parts.values()))

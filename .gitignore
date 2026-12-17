@@ -18,3 +18,4 @@ dist/
 test-results/
 .ruff_cache/
 playwright-report/
+.cache/

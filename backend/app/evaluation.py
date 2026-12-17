@@ -83,6 +83,8 @@ def measure(case, result: Result, ms: float) -> dict:
         "recall3": bool(set(ids[:3]) & set(case.ids)) if case.ids else None,
         "family_ok": (result.families[:1] == [case.family]) if case.family else None,
         "warned_failed_fix": bool(result.failed_fix_warnings),
+        "guesses": len(result.unverified_hypotheses),
+        "guess_rejected": any("Groq guesses" in w for w in result.warnings),
         "ms": round(ms, 1),
     }
 
@@ -95,7 +97,12 @@ def summarize(rows: list[dict]) -> dict:
 
     with_answer = [r for r in rows if r["_expected"] is not None]
     times = sorted(r["ms"] for r in rows)
+    engines = Counter(r["engine"] for r in rows)
     return {
+        "engines": {e: engines.get(e, 0) for e in ("groq", "fallback", "safety")},
+        "fallback_reasons": dict(Counter(r["fallback_reason"] for r in rows if r["fallback_reason"])),
+        "guessed": sum(1 for r in rows if r.get("guesses")),
+        "guess_rejected": sum(1 for r in rows if r.get("guess_rejected")),
         "top_cause": ratio([r["outcome"] == "correct" for r in with_answer]),
         "recall_at_3": ratio([r["recall3"] for r in rows]),
         "family": ratio([r["family_ok"] for r in rows]),
@@ -173,6 +180,9 @@ async def evaluate(memory_factory=None, triage: GroqTriage | None = None, set_na
         }
     return {
         "set": set_name,
+        "groq_key": bool(triage._key),
+        "groq_replies": triage.calls,
+        "groq_rate_limited_retries": triage.rate_limited,
         "bank_id": bank,
         "error": error,
         "cases": rows,

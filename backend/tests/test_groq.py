@@ -180,3 +180,22 @@ def test_missing_key_never_posts(rig, monkeypatch):
     for mode in ["baseline", "memory"]:
         assert data[mode]["engine"] == "fallback" and data[mode]["model"] is None
     assert data["memory"]["evidence"]
+
+
+def test_eval_mode_waits_out_a_short_429_and_disk_cache_persists(monkeypatch, tmp_path):
+    import asyncio as aio
+
+    import httpx2
+
+    from backend.app import groq_adapter
+
+    replies = [httpx2.Response(429, headers={"retry-after": "0"}), httpx2.Response(200, json={"ok": 1})]
+    transport = httpx2.MockTransport(lambda request: replies.pop(0))
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    triage = groq_adapter.GroqTriage(transport=transport, wait_on_rate_limit=5)
+    assert aio.run(triage._post({})) == {"ok": 1} and (triage.calls, triage.rate_limited) == (1, 1)
+
+    monkeypatch.setenv("PAGERMIND_GROQ_CACHE", str(tmp_path / "c.json"))
+    groq_adapter._cache_put("k", {"v": 1})
+    groq_adapter._CACHE.clear()
+    assert groq_adapter._cache_get("k") == {"v": 1}
