@@ -15,7 +15,7 @@
 - The demo shows both answers side by side for the same alert, then shows the memory side improving after a human approves a resolution.
 - Hard safety boundaries (by design): no real systems, no tool execution, no auto-remediation, no paging. Output is ranked hypotheses + read-only diagnostic checks, always `approval_required = true`. Ambiguous / missing / conflicting evidence → escalate to a human.
 
-Hackathon requirements (from README/OPEN_QUESTIONS): GitHub repo, live walkthrough, demo video, memory explanation, plus per-participant article/social post/video. **Band AI desktop** usage is required by organizers but its role is undefined and **not integrated**.
+Hackathon requirements (from README/OPEN_QUESTIONS): GitHub repo, live walkthrough, demo video, memory explanation, plus per-participant article/social post/video. ~~**Band AI desktop** usage is required by organizers but its role is undefined and **not integrated**.~~ Resolved: Band Desktop is a development tool, see [BAND.md](BAND.md).
 
 ---
 
@@ -172,7 +172,7 @@ No authentication. Intended for loopback only.
 18. ~~**Large uncommitted work:** 14 modified files (+1,208 lines) and 10 untracked files (postmortem, mental_models, simulator, AlertStream, MemoryKnowledge, Docker files, new tests). Only one commit exists. Risk of losing work; commit before more changes.~~ *(fixed on demo-prep)*
 19. ~~Docs are stale: ARCHITECTURE.md says "without training or Hindsight Reflect" and PRD mentions only the 8-case eval, but code now uses Reflect, mental models, post-mortems, SSE and the 20-incident curve.~~ *(fixed on demo-prep)*
 20. README install steps are Windows-first; Linux is a footnote.
-21. Band AI integration absent; content guide missing.
+21. ~~Band AI integration absent;~~ (Resolved: Band Desktop is a development tool, see [BAND.md](BAND.md).) Content guide missing.
 
 ### 7.5 Security (acceptable for a demo, note for judges)
 22. No auth, no CORS policy, no rate limits; relies on loopback. Groq key only server-side (good). Prompt-injection is mitigated because Groq can only pick from server-provided indices and the log signal must be verbatim (good design).
@@ -208,7 +208,7 @@ No authentication. Intended for loopback only.
 **P2 — wow factor**
 12. Let Groq propose new hypotheses for novel alerts (clearly marked "unverified") while keeping the read-only/approval guardrails.
 13. Show a "memory diff" panel: what new fact changed the answer.
-14. Decide and implement Band AI role (e.g. as the on-call chat surface that calls `/api/analyze`).
+14. ~~Decide and implement Band AI role (e.g. as the on-call chat surface that calls `/api/analyze`).~~ Resolved: Band Desktop is a development tool, see [BAND.md](BAND.md).
 
 ---
 
@@ -216,4 +216,4 @@ No authentication. Intended for loopback only.
 - Is the safety architecture (LLM only ranks server-provided choices) too restrictive for a "learning" demo? How to loosen it safely?
 - How should the evaluation be redesigned so judges trust the numbers?
 - What's the minimal change to make recall semantic rather than keyword-gated?
-- How should Band AI plausibly fit in?
+- ~~How should Band AI plausibly fit in?~~ Resolved: Band Desktop is a development tool, see [BAND.md](BAND.md).

@@ -86,6 +86,9 @@ Body: `{before: Result, after: Result}`, usually the memory result before an app
 
 On novel memory results only, when Groq is available: up to two `{hypothesis, log_line, check, model}`. `log_line` is a verbatim line from the submitted logs. These never change `escalation`.
 
-## POST /api/band/triage and POST /api/band/inbound
+## POST /api/band/triage and POST /api/band/inbound (experimental, optional)
+
+Not the Band deliverable and never run against a real workspace; see BAND.md section B.
+
 
 Both return 404 unless `BAND_ENABLED=true`. Triage body: `{chat_id, handle, alert, logs}`. It returns `{token, message_id, memory_error}`. Inbound body: `{chat_id, message: {content, sender_type, ...}}` with header `X-PagerMind-Secret`. See [BAND.md](BAND.md).

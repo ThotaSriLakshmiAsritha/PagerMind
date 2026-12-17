@@ -43,9 +43,11 @@ When the memory side escalates as **novel** (no evidence) and Groq is available,
 
 A second wall, `MUTATING`, rejects any ranked check or guess that contains restart, rollback, delete, drop, truncate, scale, kill, drain, cordon, apply, patch, update, insert, set, exec or rm (whole words, case-insensitive). The ranking then falls back to rules. Guesses that cite an injection-looking line ("ignore previous instructions", kubectl, sudo, rm -rf) are rejected.
 
-## Memory diff and Band
+## Memory diff
 
-`service.memory_diff(before, after)` is a pure function of two `Result`s, served at `POST /api/memory/diff`. The Band bridge (`band_adapter.py`) posts comparisons into a Band room and turns a human `approve <token> fix: …` message into the normal `resolve()` call. It is off unless `BAND_ENABLED=true`. See BAND.md.
+`service.memory_diff(before, after)` is a pure function of two `Result`s, served at `POST /api/memory/diff`.
+
+> **Optional / experimental, not part of the main flow:** `band_adapter.py` can post comparisons into a Band room and turn a human `approve <token> fix: …` message into the normal `resolve()` call. Off unless `BAND_ENABLED=true`, tested only against a mock, never run against a real workspace. Our Band requirement is met with Band Desktop as a development tool (BAND.md section A).
 
 ## Boundaries
 

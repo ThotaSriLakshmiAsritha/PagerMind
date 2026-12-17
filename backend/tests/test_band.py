@@ -37,6 +37,18 @@ def test_disabled_by_default(monkeypatch):
     monkeypatch.delenv("BAND_ENABLED", raising=False)
     body = {"chat_id": "r", "handle": "h", "alert": "Checkout slow", "logs": "db_pool timeout"}
     assert client.post("/api/band/triage", json=body).status_code == 404
+    # The inbound webhook is closed too, even with a valid-looking secret.
+    assert inbound("approve PM-AAAAAA fix: x").status_code == 404
+
+
+def test_app_runs_with_no_band_env_at_all(monkeypatch):
+    for var in ("BAND_ENABLED", "BAND_AGENT_API_KEY", "BAND_API_URL", "BAND_WEBHOOK_SECRET"):
+        monkeypatch.delenv(var, raising=False)
+    from fastapi.testclient import TestClient as TC
+
+    with TC(main.app) as fresh:
+        assert fresh.get("/api/alerts").status_code == 200
+        assert fresh.post("/api/band/inbound", json={"chat_id": "r", "message": {"content": "x", "sender_type": "User"}}).status_code == 404
 
 
 def test_triage_posts_both_sides_with_mention(band):

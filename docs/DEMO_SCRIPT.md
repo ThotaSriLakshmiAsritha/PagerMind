@@ -11,6 +11,14 @@
 | 46–54 s | **Replay same alert** → **Memory diff**: before "no diagnosis, escalate", after "Missing font bundle", the new INC ID, human-reviewed, similarity. | "Next time it knows, and it shows exactly which approved incident changed the answer." |
 | 54–60 s | Evaluation tab, results loaded beforehand (docs/EVALUATION.md tables). | "On a held-out set written before we ran it, memory named the cause 12 of 12, but was confidently wrong on 2 of 3 look-alikes. We added cause confirmation and tested it on 12 new cases written first: 0 of 12 confidently wrong. The price is more escalations." |
 
+## Recorded demo video only: Band Desktop segment (10–15 s)
+
+Not part of the live 60-second walkthrough. After the PagerMind segment, cut to the Band Desktop board showing two agents working on PagerMind in parallel (Agent A: backend and evaluation, Agent B: frontend and demo docs). Say: "We built the last phase with Band Desktop: two coding agents in parallel, each owning its own files, reviewed by us before anything was pushed."
+
+<!-- TODO(human): record the 10–15 s Band Desktop clip and add its link here -->
+
+Do not show or mention the experimental Band room adapter in the demo.
+
 **If asked about the cost of the fix:** on the main set (thresholds tuned there) Hindsight's exact-cause answers fell from 13/15 to 6/15 and right escalation calls from 22/24 to 15/24. In 7 of the 9 lost cases the right past cause is still shown as the unconfirmed candidate. Confidently wrong stayed 0/24. In the 20-incident sequence Hindsight went from 20/20 to 17/20 right.
 
 **If asked "isn't this just RAG?":** keyword search (BM25) was benchmarked on every set. On the held-out rewordings memory got 12/12 vs 9/12 and made the right escalation call 14/16 vs 10/16. On look-alike v2 BM25 scores the same as Hindsight (0/12 confidently wrong): the confirmation gate is in the shared policy, not in the retriever. Small sets: the intervals overlap.

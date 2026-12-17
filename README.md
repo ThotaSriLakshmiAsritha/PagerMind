@@ -71,6 +71,14 @@ Or start Hindsight, FastAPI (with seeding), and Vite in one command:
 docker compose up --build
 ```
 
+## Built with Band Desktop
+
+The organisers require [Band Desktop](https://www.band.ai), a control room for AI coding agents. We used it to run two coding agents in parallel on PagerMind's final development phase (backend/evaluation and frontend/demo docs), reviewed from the Band board. Details and the agent briefs: [BAND.md](docs/BAND.md#a-how-we-used-band-desktop-the-required-part).
+
+<!-- TODO(human): add docs/assets/band-desktop-board.png and the recording link after running the agents in Band Desktop -->
+
+An experimental Band room adapter exists, off by default and mock-tested only ([BAND.md section B](docs/BAND.md#b-experimental-pagermind-as-an-agent-in-a-band-room-optional)).
+
 ## Features
 
 - **Live alert stream:** Fire normal or novel synthetic alerts (or toggle auto-stream via SSE `/api/stream/alerts`) and click **Investigate**.
