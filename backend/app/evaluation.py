@@ -104,6 +104,8 @@ def summarize(rows: list[dict]) -> dict:
         "guessed": sum(1 for r in rows if r.get("guesses")),
         "guess_rejected": sum(1 for r in rows if r.get("guess_rejected")),
         "top_cause": ratio([r["outcome"] == "correct" for r in with_answer]),
+        # Right cause ranked #1, whether or not the answer was confirmed or escalated.
+        "right_cause_first": ratio([r["top"] == r["_expected"] for r in with_answer]),
         "recall_at_3": ratio([r["recall3"] for r in rows]),
         "family": ratio([r["family_ok"] for r in rows]),
         "escalation": ratio([r["escalated"] == (r["_expected"] is None) for r in rows]),

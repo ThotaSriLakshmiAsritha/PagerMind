@@ -30,6 +30,7 @@ def denominator_notes(cases: list[dict]) -> dict[str, str]:
     every = f"{total}/{total}: every case counts."
     return {
         "top_cause": answer.strip(),
+        "right_cause_first": answer.strip(),
         "recall_at_3": recall.strip(),
         "family": family.strip(),
         "escalated_right_candidate": answer.strip(),

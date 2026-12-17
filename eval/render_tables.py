@@ -4,6 +4,7 @@
 Every number in the docs comes from eval/runs/*.json via this script.
 """
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -13,13 +14,34 @@ from backend.app.denominators import denominator_notes  # noqa: E402  dependency
 RUNS = Path(__file__).parent / "runs"
 SYSTEMS = (("no_memory", "No memory"), ("keyword_rag", "Keyword RAG (BM25)"), ("hindsight", "Hindsight"))
 METRICS = [
-    ("top_cause", "Exact cause (cases with a known answer)"),
+    ("right_cause_first", "Right cause ranked #1 (confirmed or not)"),
+    ("top_cause", "Confirmed exact cause (answered, not escalated)"),
     ("recall_at_3", "Right past incident in top 3"),
     ("family", "Right failure family"),
     ("escalation", "Right escalation call"),
     ("confident_wrong", "Confidently wrong (lower is better)"),
     ("escalated_right_candidate", "Escalated, right cause shown as unconfirmed candidate"),
 ]
+
+
+def with_derived(run):
+    """Add metrics introduced after a run was saved, computed from its own rows."""
+    for name, _ in SYSTEMS:
+        summary = run["systems"][name]
+        if "right_cause_first" not in summary:
+            rows = [c for c in run["cases"] if c["expected"] is not None]
+            passed = sum(1 for c in rows if c[name]["top"] == c["expected"])
+            summary["right_cause_first"] = {"passed": passed, "total": len(rows), "ci95": wilson(passed, len(rows))}
+    return run
+
+
+def wilson(passed, total):
+    if not total:
+        return None
+    z, p = 1.96, passed / total
+    centre = (p + z * z / (2 * total)) / (1 + z * z / total)
+    half = z * math.sqrt(p * (1 - p) / total + z * z / (4 * total * total)) / (1 + z * z / total)
+    return [round(max(0, centre - half) * 100), round(min(1, centre + half) * 100)]
 
 
 def fmt(x):
@@ -85,11 +107,11 @@ def curve_table(run):
 
 
 def load(name):
-    return json.loads((RUNS / name).read_text())
+    run = json.loads((RUNS / name).read_text())
+    return with_derived(run) if run.get("systems") and "cases" in run else run
 
 
-if __name__ == "__main__":
-    which = sys.argv[1] if len(sys.argv) > 1 else "all"
+def _parts():
     main, held, curve = load("main-2026-12-17.json"), load("heldout-2026-12-17.json"), load("curve-2026-12-17.json")
     parts = {"main": set_table(main), "heldout": set_table(held), "heldout_cases": case_table(held), "curve": curve_table(curve)}
     if (RUNS / "heldout-groq-2026-12-17.json").exists():
@@ -107,4 +129,30 @@ if __name__ == "__main__":
         parts["v2"] = set_table(v2)
         parts["v2_paired"] = paired_table(v2, v2_groq)
         parts["v2_cases"] = case_table(v2)
+    return parts
+
+
+DOCS = Path(__file__).resolve().parents[1] / "docs"
+
+
+def render_doc(parts) -> str:
+    """docs/EVALUATION.template.md with every {{part}} filled from the run files."""
+    text = (DOCS / "EVALUATION.template.md").read_text()
+    for key, value in parts.items():
+        text = text.replace("{{" + key + "}}", value.replace("Denominators:", "**Why the denominators differ** (generated from the run file):"))
+    if "{{" in text:
+        raise SystemExit("Unfilled placeholder in EVALUATION.template.md")
+    return text
+
+
+def all_parts():
+    return _parts()
+
+
+if __name__ == "__main__":
+    which = sys.argv[1] if len(sys.argv) > 1 else "all"
+    if which == "--write":
+        (DOCS / "EVALUATION.md").write_text(render_doc(_parts()))
+        sys.exit(0)
+    parts = _parts()
     print(parts[which] if which in parts else "\n\n".join(parts.values()))

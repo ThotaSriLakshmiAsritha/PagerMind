@@ -1,5 +1,7 @@
 # Evaluation
 
+**How to read the tables.** Two numbers per system. *Right cause ranked #1 (confirmed or not)*: memory surfaced the right past incident's cause as the top hypothesis. *Confirmed exact cause*: it also answered without escalating, which since the cause-signature fix happens only when today's logs prove it; otherwise it escalates and names the check that would confirm it. Confidently wrong (answered, wrong) is the safety number.
+
 All numbers come from runs on 2026-12-17 against local Hindsight 1.3.2. `python3 eval/render_tables.py [part]` prints every table below from the committed run files in `eval/runs/`. Intervals are 95% Wilson intervals. With sets this small, a difference of one or two cases is not significant: compare the intervals.
 
 Two engines, reported separately and never merged:
@@ -50,7 +52,8 @@ No system sees the expected answers. Latency `0.0 ms` means under 0.05 ms: in ru
 
 | Metric | No memory | Keyword RAG (BM25) | Hindsight |
 |---|---:|---:|---:|
-| Exact cause (cases with a known answer) | 0/12 (95% CI 0–24%) | 9/12 (95% CI 47–91%) | 12/12 (95% CI 76–100%) |
+| Right cause ranked #1 (confirmed or not) | 0/12 (95% CI 0–24%) | 9/12 (95% CI 47–91%) | 12/12 (95% CI 76–100%) |
+| Confirmed exact cause (answered, not escalated) | 0/12 (95% CI 0–24%) | 9/12 (95% CI 47–91%) | 12/12 (95% CI 76–100%) |
 | Right past incident in top 3 | 0/12 (95% CI 0–24%) | 9/12 (95% CI 47–91%) | 12/12 (95% CI 76–100%) |
 | Right failure family | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) |
 | Right escalation call | 11/16 (95% CI 44–86%) | 10/16 (95% CI 39–82%) | 14/16 (95% CI 64–97%) |
@@ -58,7 +61,8 @@ No system sees the expected answers. Latency `0.0 ms` means under 0.05 ms: in ru
 | Latency p50 / p95 | 0.0 / 0.0 ms | 0.0 / 0.0 ms | 23.5 / 38.7 ms |
 
 **Why the denominators differ** (generated from the run file):
-- Exact cause (cases with a known answer): 12/16: counted only on cases with one approved cause. Excluded 4 whose right answer is to escalate: "Refund run hung behind locks" (reworded); "Checkout DB pool exhausted by analytics query" (negative); "Provider 429s after marketing campaign" (negative); "Webhook backlog from slow partner endpoint" (negative).
+- Right cause ranked #1 (confirmed or not): 12/16: counted only on cases with one approved cause. Excluded 4 whose right answer is to escalate: "Refund run hung behind locks" (reworded); "Checkout DB pool exhausted by analytics query" (negative); "Provider 429s after marketing campaign" (negative); "Webhook backlog from slow partner endpoint" (negative).
+- Confirmed exact cause (answered, not escalated): 12/16: counted only on cases with one approved cause. Excluded 4 whose right answer is to escalate: "Refund run hung behind locks" (reworded); "Checkout DB pool exhausted by analytics query" (negative); "Provider 429s after marketing campaign" (negative); "Webhook backlog from slow partner endpoint" (negative).
 - Right past incident in top 3: 12/16: counted only on cases with a known past incident to find. Excluded 4: "Refund run hung behind locks" (reworded); "Checkout DB pool exhausted by analytics query" (negative); "Provider 429s after marketing campaign" (negative); "Webhook backlog from slow partner endpoint" (negative).
 - Right failure family: 15/16: counted only on cases that belong to one of the four failure families. Excluded 1 with no single family (cascades span two; novel alerts and ledger-lock conflicts are in none): "Refund run hung behind locks" (reworded).
 - Right escalation call: 16/16: every case counts.
@@ -94,7 +98,8 @@ What this shows:
 
 | Metric | No memory (rules) | No memory (Groq) | Keyword RAG (BM25) (rules) | Keyword RAG (BM25) (Groq) | Hindsight (rules) | Hindsight (Groq) |
 |---|---:|---:|---:|---:|---:|---:|
-| Exact cause (cases with a known answer) | 0/12 | 0/12 | 9/12 | 8/12 | 12/12 | 11/12 |
+| Right cause ranked #1 (confirmed or not) | 0/12 | 0/12 | 9/12 | 8/12 | 12/12 | 11/12 |
+| Confirmed exact cause (answered, not escalated) | 0/12 | 0/12 | 9/12 | 8/12 | 12/12 | 11/12 |
 | Right past incident in top 3 | 0/12 | 0/12 | 9/12 | 9/12 | 12/12 | 12/12 |
 | Right failure family | 13/15 | 13/15 | 13/15 | 13/15 | 13/15 | 13/15 |
 | Right escalation call | 11/16 | 11/16 | 10/16 | 10/16 | 14/16 | 14/16 |
@@ -109,7 +114,8 @@ Groq answered every eligible case (no fallbacks; 44 replies, the rest of the `gr
 
 | Metric | No memory | Keyword RAG (BM25) | Hindsight |
 |---|---:|---:|---:|
-| Exact cause (cases with a known answer) | 0/15 (95% CI 0–20%) | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) |
+| Right cause ranked #1 (confirmed or not) | 0/15 (95% CI 0–20%) | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) |
+| Confirmed exact cause (answered, not escalated) | 0/15 (95% CI 0–20%) | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) |
 | Right past incident in top 3 | 0/15 (95% CI 0–20%) | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) |
 | Right failure family | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) |
 | Right escalation call | 22/24 (95% CI 74–98%) | 22/24 (95% CI 74–98%) | 22/24 (95% CI 74–98%) |
@@ -117,7 +123,8 @@ Groq answered every eligible case (no fallbacks; 44 replies, the rest of the `gr
 | Latency p50 / p95 | 0.0 / 0.0 ms | 0.0 / 0.0 ms | 20.5 / 25.0 ms |
 
 **Why the denominators differ** (generated from the run file):
-- Exact cause (cases with a known answer): 15/24: counted only on cases with one approved cause. Excluded 9 whose right answer is to escalate: "Checkout errors and throttling" (cascade); "Webhook retries throttled" (cascade); "Refund batch stuck" (conflict); "Refunds delayed" (conflict); "Payment anomaly" (novel); "Receipt export delayed" (novel); "DNS resolution failing" (novel); "Export disk almost full" (novel); "PDF worker crashing" (novel).
+- Right cause ranked #1 (confirmed or not): 15/24: counted only on cases with one approved cause. Excluded 9 whose right answer is to escalate: "Checkout errors and throttling" (cascade); "Webhook retries throttled" (cascade); "Refund batch stuck" (conflict); "Refunds delayed" (conflict); "Payment anomaly" (novel); "Receipt export delayed" (novel); "DNS resolution failing" (novel); "Export disk almost full" (novel); "PDF worker crashing" (novel).
+- Confirmed exact cause (answered, not escalated): 15/24: counted only on cases with one approved cause. Excluded 9 whose right answer is to escalate: "Checkout errors and throttling" (cascade); "Webhook retries throttled" (cascade); "Refund batch stuck" (conflict); "Refunds delayed" (conflict); "Payment anomaly" (novel); "Receipt export delayed" (novel); "DNS resolution failing" (novel); "Export disk almost full" (novel); "PDF worker crashing" (novel).
 - Right past incident in top 3: 15/24: counted only on cases with a known past incident to find. Excluded 9: "Checkout errors and throttling" (cascade); "Webhook retries throttled" (cascade); "Refund batch stuck" (conflict); "Refunds delayed" (conflict); "Payment anomaly" (novel); "Receipt export delayed" (novel); "DNS resolution failing" (novel); "Export disk almost full" (novel); "PDF worker crashing" (novel).
 - Right failure family: 15/24: counted only on cases that belong to one of the four failure families. Excluded 9 with no single family (cascades span two; novel alerts and ledger-lock conflicts are in none): "Checkout errors and throttling" (cascade); "Webhook retries throttled" (cascade); "Refund batch stuck" (conflict); "Refunds delayed" (conflict); "Payment anomaly" (novel); "Receipt export delayed" (novel); "DNS resolution failing" (novel); "Export disk almost full" (novel); "PDF worker crashing" (novel).
 - Right escalation call: 24/24: every case counts.
@@ -127,7 +134,8 @@ Before the fix, rules-only vs Groq (`main-groq-2026-12-17.json`). **This Groq ru
 
 | Metric | No memory (rules) | No memory (Groq) | Keyword RAG (BM25) (rules) | Keyword RAG (BM25) (Groq) | Hindsight (rules) | Hindsight (Groq) |
 |---|---:|---:|---:|---:|---:|---:|
-| Exact cause (cases with a known answer) | 0/15 | 0/15 | 13/15 | 13/15 | 13/15 | 13/15 |
+| Right cause ranked #1 (confirmed or not) | 0/15 | 0/15 | 13/15 | 13/15 | 13/15 | 13/15 |
+| Confirmed exact cause (answered, not escalated) | 0/15 | 0/15 | 13/15 | 13/15 | 13/15 | 13/15 |
 | Right past incident in top 3 | 0/15 | 0/15 | 13/15 | 13/15 | 13/15 | 13/15 |
 | Right failure family | 13/15 | 13/15 | 13/15 | 13/15 | 13/15 | 13/15 |
 | Right escalation call | 22/24 | 22/24 | 22/24 | 22/24 | 22/24 | 22/24 |
@@ -138,7 +146,8 @@ After the fix, rules-only (`main-after-fix-2026-12-17.json`, same cases, same ba
 
 | Metric | No memory | Keyword RAG (BM25) | Hindsight |
 |---|---:|---:|---:|
-| Exact cause (cases with a known answer) | 0/15 (95% CI 0–20%) | 5/15 (95% CI 15–58%) | 6/15 (95% CI 20–64%) |
+| Right cause ranked #1 (confirmed or not) | 0/15 (95% CI 0–20%) | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) |
+| Confirmed exact cause (answered, not escalated) | 0/15 (95% CI 0–20%) | 5/15 (95% CI 15–58%) | 6/15 (95% CI 20–64%) |
 | Right past incident in top 3 | 0/15 (95% CI 0–20%) | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) |
 | Right failure family | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) | 13/15 (95% CI 62–96%) |
 | Right escalation call | 22/24 (95% CI 74–98%) | 14/24 (95% CI 39–76%) | 15/24 (95% CI 43–79%) |
@@ -147,7 +156,8 @@ After the fix, rules-only (`main-after-fix-2026-12-17.json`, same cases, same ba
 | Latency p50 / p95 | 0.0 / 0.0 ms | 0.0 / 0.0 ms | 19.6 / 22.9 ms |
 
 **Why the denominators differ** (generated from the run file):
-- Exact cause (cases with a known answer): 15/24: counted only on cases with one approved cause. Excluded 9 whose right answer is to escalate: "Checkout errors and throttling" (cascade); "Webhook retries throttled" (cascade); "Refund batch stuck" (conflict); "Refunds delayed" (conflict); "Payment anomaly" (novel); "Receipt export delayed" (novel); "DNS resolution failing" (novel); "Export disk almost full" (novel); "PDF worker crashing" (novel).
+- Right cause ranked #1 (confirmed or not): 15/24: counted only on cases with one approved cause. Excluded 9 whose right answer is to escalate: "Checkout errors and throttling" (cascade); "Webhook retries throttled" (cascade); "Refund batch stuck" (conflict); "Refunds delayed" (conflict); "Payment anomaly" (novel); "Receipt export delayed" (novel); "DNS resolution failing" (novel); "Export disk almost full" (novel); "PDF worker crashing" (novel).
+- Confirmed exact cause (answered, not escalated): 15/24: counted only on cases with one approved cause. Excluded 9 whose right answer is to escalate: "Checkout errors and throttling" (cascade); "Webhook retries throttled" (cascade); "Refund batch stuck" (conflict); "Refunds delayed" (conflict); "Payment anomaly" (novel); "Receipt export delayed" (novel); "DNS resolution failing" (novel); "Export disk almost full" (novel); "PDF worker crashing" (novel).
 - Right past incident in top 3: 15/24: counted only on cases with a known past incident to find. Excluded 9: "Checkout errors and throttling" (cascade); "Webhook retries throttled" (cascade); "Refund batch stuck" (conflict); "Refunds delayed" (conflict); "Payment anomaly" (novel); "Receipt export delayed" (novel); "DNS resolution failing" (novel); "Export disk almost full" (novel); "PDF worker crashing" (novel).
 - Right failure family: 15/24: counted only on cases that belong to one of the four failure families. Excluded 9 with no single family (cascades span two; novel alerts and ledger-lock conflicts are in none): "Checkout errors and throttling" (cascade); "Webhook retries throttled" (cascade); "Refund batch stuck" (conflict); "Refunds delayed" (conflict); "Payment anomaly" (novel); "Receipt export delayed" (novel); "DNS resolution failing" (novel); "Export disk almost full" (novel); "PDF worker crashing" (novel).
 - Right escalation call: 24/24: every case counts.
@@ -192,7 +202,8 @@ Before the fix, the two-case gap between keyword RAG and Hindsight (18/20 vs 20/
 
 | Metric | No memory | Keyword RAG (BM25) | Hindsight |
 |---|---:|---:|---:|
-| Exact cause (cases with a known answer) | 0/4 (95% CI 0–49%) | 4/4 (95% CI 51–100%) | 4/4 (95% CI 51–100%) |
+| Right cause ranked #1 (confirmed or not) | 0/4 (95% CI 0–49%) | 4/4 (95% CI 51–100%) | 4/4 (95% CI 51–100%) |
+| Confirmed exact cause (answered, not escalated) | 0/4 (95% CI 0–49%) | 4/4 (95% CI 51–100%) | 4/4 (95% CI 51–100%) |
 | Right past incident in top 3 | 0/4 (95% CI 0–49%) | 4/4 (95% CI 51–100%) | 4/4 (95% CI 51–100%) |
 | Right failure family | 12/12 (95% CI 76–100%) | 12/12 (95% CI 76–100%) | 12/12 (95% CI 76–100%) |
 | Right escalation call | 4/12 (95% CI 14–61%) | 12/12 (95% CI 76–100%) | 12/12 (95% CI 76–100%) |
@@ -201,7 +212,8 @@ Before the fix, the two-case gap between keyword RAG and Hindsight (18/20 vs 20/
 | Latency p50 / p95 | 0.0 / 0.0 ms | 0.0 / 0.0 ms | 23.9 / 32.2 ms |
 
 **Why the denominators differ** (generated from the run file):
-- Exact cause (cases with a known answer): 4/12: counted only on cases with one approved cause. Excluded 8 whose right answer is to escalate: "Pool exhausted during settlement window" (lookalike); "DB pool exhausted after deploy" (lookalike); "Card auths failing with 429" (lookalike); "Gateway throttled after failover" (lookalike); "Webhook backlog rising everywhere" (lookalike); "Webhook events delayed" (lookalike); "Partner TLS handshake failing" (lookalike); "Webhook certificate verify failed" (lookalike).
+- Right cause ranked #1 (confirmed or not): 4/12: counted only on cases with one approved cause. Excluded 8 whose right answer is to escalate: "Pool exhausted during settlement window" (lookalike); "DB pool exhausted after deploy" (lookalike); "Card auths failing with 429" (lookalike); "Gateway throttled after failover" (lookalike); "Webhook backlog rising everywhere" (lookalike); "Webhook events delayed" (lookalike); "Partner TLS handshake failing" (lookalike); "Webhook certificate verify failed" (lookalike).
+- Confirmed exact cause (answered, not escalated): 4/12: counted only on cases with one approved cause. Excluded 8 whose right answer is to escalate: "Pool exhausted during settlement window" (lookalike); "DB pool exhausted after deploy" (lookalike); "Card auths failing with 429" (lookalike); "Gateway throttled after failover" (lookalike); "Webhook backlog rising everywhere" (lookalike); "Webhook events delayed" (lookalike); "Partner TLS handshake failing" (lookalike); "Webhook certificate verify failed" (lookalike).
 - Right past incident in top 3: 4/12: counted only on cases with a known past incident to find. Excluded 8: "Pool exhausted during settlement window" (lookalike); "DB pool exhausted after deploy" (lookalike); "Card auths failing with 429" (lookalike); "Gateway throttled after failover" (lookalike); "Webhook backlog rising everywhere" (lookalike); "Webhook events delayed" (lookalike); "Partner TLS handshake failing" (lookalike); "Webhook certificate verify failed" (lookalike).
 - Right failure family: 12/12: counted only on cases that belong to one of the four failure families.
 - Right escalation call: 12/12: every case counts.
@@ -212,7 +224,8 @@ Rules-only vs Groq:
 
 | Metric | No memory (rules) | No memory (Groq) | Keyword RAG (BM25) (rules) | Keyword RAG (BM25) (Groq) | Hindsight (rules) | Hindsight (Groq) |
 |---|---:|---:|---:|---:|---:|---:|
-| Exact cause (cases with a known answer) | 0/4 | 0/4 | 4/4 | 4/4 | 4/4 | 4/4 |
+| Right cause ranked #1 (confirmed or not) | 0/4 | 0/4 | 4/4 | 4/4 | 4/4 | 4/4 |
+| Confirmed exact cause (answered, not escalated) | 0/4 | 0/4 | 4/4 | 4/4 | 4/4 | 4/4 |
 | Right past incident in top 3 | 0/4 | 0/4 | 4/4 | 4/4 | 4/4 | 4/4 |
 | Right failure family | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 |
 | Right escalation call | 4/12 | 4/12 | 12/12 | 12/12 | 12/12 | 12/12 |
