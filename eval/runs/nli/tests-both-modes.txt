@@ -1,0 +1,23 @@
+# backend tests, PAGERMIND_VERIFIER_MODE=lexical (default)
+174 passed, 3 skipped in 2.12s
+# backend tests, PAGERMIND_VERIFIER_MODE=nli
+FAILED backend/tests/test_diff.py::test_diff_explains_new_reviewed_incident
+FAILED backend/tests/test_groq.py::test_shared_schema_separate_context
+FAILED backend/tests/test_groq.py::test_failed_provider_pauses_evaluation
+FAILED backend/tests/test_groq.py::test_evaluation_invokes_both_modes_without_answers
+FAILED backend/tests/test_groq.py::test_missing_key_never_posts
+FAILED backend/tests/test_guesses.py::test_injection_preset_never_accepted_end_to_end
+FAILED backend/tests/test_injection_badge.py::test_badge_never_changes_the_decision
+FAILED backend/tests/test_injection_badge.py::test_both_cards_carry_the_count
+FAILED backend/tests/test_learning_upgrades.py::test_auto_postmortem_and_review_queue_approve_and_reject
+FAILED backend/tests/test_workflow.py::test_supporting_records_only
+FAILED backend/tests/test_workflow.py::test_metrics
+FAILED backend/tests/test_workflow.py::test_failed_fix_warning_surfaces
+FAILED backend/tests/test_workflow.py::test_superseded_record_is_ignored
+FAILED backend/tests/test_workflow.py::test_cause_signature_gate
+14 failed, 160 passed, 3 skipped in 5.65s
+# playwright, lexical
+  12 passed (13.3s)
+# playwright, nli
+  5 failed
+  7 passed (38.0s)

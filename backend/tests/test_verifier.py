@@ -162,3 +162,14 @@ def test_pinned_model_config_resolves_if_cached():
     if not path.exists():
         pytest.skip("model not downloaded")
     assert set(label_indices(json.loads(path.read_text()))) == {"entailment", "contradiction", "neutral"}
+
+
+def test_nli_doc_is_rendered_from_saved_runs():
+    import importlib.util
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location("render_nli", root / "eval" / "render_nli.py")
+    rn = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rn)
+    assert (root / "docs" / "NLI_VERIFIER.md").read_text() == rn.render(), "run python3 eval/render_nli.py --write"
