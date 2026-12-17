@@ -18,8 +18,7 @@ from .eval_dataset import CURVE, EVAL_SEEDS, case_set
 from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
 from .models import Alert, Incident, Result
-from .service import diagnose, suggest_signature, terms
-from .text import normalize_log_template
+from .service import diagnose, recall_query, suggest_signature, terms
 
 SYSTEMS = ("no_memory", "keyword_rag", "hindsight")
 # The held-out set's blind run (eval/runs/heldout-2026-12-17.json) was before the
@@ -165,7 +164,7 @@ async def evaluate(memory_factory=None, triage: GroqTriage | None = None, set_na
             row["keyword_rag"] = measure(case, res, ms)
 
             async def recall_and_rank():
-                records = await memory.recall(normalize_log_template(text))
+                records = await memory.recall(recall_query(alert.alert, alert.logs))
                 return await triage.rank(alert, diagnose(alert, records))
 
             try:
@@ -220,7 +219,7 @@ async def evaluate_learning_curve(memory_factory=None):
                 "no_memory": diagnose(alert),
                 "keyword_rag": diagnose(alert, bm25(text, corpus)),
                 "hindsight": diagnose(
-                    alert, await memory.recall(normalize_log_template(text))
+                    alert, await memory.recall(recall_query(alert.alert, alert.logs))
                 ),
             }
             step = {"step": idx, "alert": sc.alert, "seen_before": seen_before}

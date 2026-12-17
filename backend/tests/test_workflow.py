@@ -58,9 +58,9 @@ def test_baseline_isolated(provider):
 
 def test_supporting_records_only(provider):
     data = client.post("/api/analyze", json=sample).json()
-    provider.recall.assert_awaited_once_with(
-        normalize_log_template(sample["alert"] + "\n" + sample["logs"])
-    )
+    from backend.app.service import recall_query
+
+    provider.recall.assert_awaited_once_with(recall_query(sample["alert"], sample["logs"]))
     memory = data["memory"]
     assert memory["hypotheses"][0] == SEEDS[0].root_cause
     assert data["baseline"]["hypotheses"][0] != memory["hypotheses"][0]
@@ -216,3 +216,14 @@ def test_suggested_signature_and_reviewer_override(provider):
     assert client.post("/api/resolutions", json=body).status_code == 422
     suggested = client.post("/api/signature/suggest", json={"root_cause": "Missing font bundle", "logs": "font bundle missing"}).json()
     assert suggested == {"cause_signature": ["font bundle"]}
+
+
+def test_recall_query_keeps_alert_and_three_most_error_like_lines_in_order():
+    from backend.app.service import recall_query
+
+    logs = "10:00:00 INFO started\n10:00:01 WARN slow\n10:00:02 ERROR pool full\n10:00:03 INFO ok\n10:00:04 ERROR 503\n10:00:05 WARN lag"
+    q = recall_query("Checkout slow", logs)
+    assert q.startswith("Checkout slow") and "started" not in q and " ok" not in q
+    assert q.index("slow") < q.index("pool full") < q.index("503")
+    assert "lag" not in q  # only three lines: two ERRORs and the first WARN
+    assert recall_query("A b c", "plain line one\nplain line two") .endswith("plain line one plain line two")

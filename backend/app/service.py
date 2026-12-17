@@ -26,9 +26,7 @@ async def compare(
 
     async def recall():
         try:
-            return await memory.recall(
-                normalize_log_template(alert.alert + "\n" + alert.logs)
-            ), None
+            return await memory.recall(recall_query(alert.alert, alert.logs)), None
         except MemoryErrorResponse as exc:
             return None, str(exc)
 
@@ -39,6 +37,27 @@ async def compare(
         return baseline, None, error
     with_memory = await triage.rank(alert, diagnose(alert, records))
     return baseline, with_memory, None
+
+
+# --- recall query ---------------------------------------------------------
+
+_SEVERITY = (
+    (3, re.compile(r"\b(error|err|fatal|crit|critical|panic|exception)\b", re.I)),
+    (2, re.compile(r"\b(warn|warning|fail|failed|failure|timeout|timed out|refus|reject|denied|expired|exhausted|stalled|stuck|lag|\b[45]\d\d\b)", re.I)),
+)
+
+
+def recall_query(alert: str, logs: str, k: int = 3) -> str:
+    """Alert + the k most error-like log lines (in their original order), normalized.
+    Falls back to the first k lines when nothing looks like an error."""
+    lines = [l for l in logs.splitlines() if l.strip()]
+
+    def score(line: str) -> int:
+        return max((w for w, rx in _SEVERITY if rx.search(line)), default=0)
+
+    ranked = sorted(range(len(lines)), key=lambda i: (-score(lines[i]), i))[:k]
+    chosen = [lines[i] for i in sorted(ranked)]
+    return normalize_log_template(alert + "\n" + "\n".join(chosen))
 
 
 # --- text normalization ---------------------------------------------------
