@@ -67,6 +67,8 @@ What this shows:
 
 Groq answered every eligible case (no fallbacks; 44 replies, the rest of the `groq_requests` count in the run file were per-minute 429s that were waited out and retried). **Groq did not fix the look-alikes**, and it made one reworded repeat worse: on "Spike of throttled card auths" it ranked the generic "Provider rate limiting" above the remembered "Unbounded gateway retries", for both memory systems. Hindsight with Groq: 11/12 exact cause, 3/16 confidently wrong.
 
+**Groq tiering (added after this run, motivated by it).** Candidates are now split server-side into tiers: memory cause confirmed by today's logs > unconfirmed memory cause > generic family cause. Groq may reorder only within a tier; a reply that crosses tiers is re-sorted (stable within each tier) and the card says so. With the captured reply for "Spike of throttled card auths" the remembered cause now stays first (regression test in `backend/tests/test_groq_tiers.py`). Because this rule was written after seeing the held-out Groq result, **the held-out Groq numbers are no longer a blind test of it**, and no Groq run has been spent re-measuring it.
+
 ## 2. Main set (24 cases): thresholds were tuned on this set
 
 6 repeats, 6 paraphrases, 2 cascades, 2 decoys, 2 conflicts, 5 novel, 1 prompt injection. The similarity thresholds (0.70 / 0.50) were chosen on this bank and this kind of alert, so **this table flatters Hindsight**. Before the fix, rules-only:

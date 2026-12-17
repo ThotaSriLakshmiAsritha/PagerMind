@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 import re
 
 from .models import Alert, Result, UnverifiedHypothesis
+from .signatures import hypothesis_tiers, tier_sort
 
 # Second wall: no suggestion may contain an operational verb, even though all
 # checks already come from server-side read-only lists.
@@ -158,6 +159,8 @@ def validated_result(data, alert: Alert, policy: Result, checks: list[str]) -> R
         or signal not in alert.logs
     ):
         raise ValueError("Ungrounded decision")
+    ordered = [policy.hypotheses[i] for i in decision.hypothesis_order]
+    tiered = tier_sort(ordered, hypothesis_tiers(policy, alert.logs))
     steps = [checks[i] for i in decision.check_ids]
     if any(MUTATING.search(step) for step in steps):
         raise ValueError("Mutating check rejected")
@@ -168,7 +171,10 @@ def validated_result(data, alert: Alert, policy: Result, checks: list[str]) -> R
             "engine": "groq",
             "model": MODEL,
             "log_signal": signal,
-            "hypotheses": [policy.hypotheses[i] for i in decision.hypothesis_order],
+            # Groq reorders only within tiers: confirmed memory > unconfirmed memory > generic.
+            "hypotheses": tiered,
+            "warnings": policy.warnings
+            + (["Groq order crossed candidate tiers and was re-sorted"] if tiered != ordered else []),
             "next_steps": steps,
             "escalation": policy.escalation or decision.escalate,
             "uncertainty": "High" if decision.escalate else policy.uncertainty,

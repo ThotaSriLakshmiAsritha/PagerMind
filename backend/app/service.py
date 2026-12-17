@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime
 from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
 from .models import Alert, DiffIncident, Incident, MemoryDiff, Result
+from .signatures import signature_hit
 from .text import instruction_like_lines, normalize_log_template
 
 # Hindsight semantic score (cosine on MiniLM embeddings of normalized text).
@@ -131,20 +132,6 @@ def evidence_check(record: Incident) -> str:
 # --- cause signatures ------------------------------------------------------
 # Similar symptoms are not the same cause. A recalled incident may answer with
 # confidence only when the log pattern that confirmed its cause is present now.
-
-def _words(pattern: str) -> list[str]:
-    return normalize_log_template(pattern).lower().replace("_", " ").split()
-
-
-def signature_hit(record: Incident, logs: str) -> str | None:
-    """The first cause_signature pattern whose words all appear in one log line."""
-    lines = [normalize_log_template(l).lower().replace("_", " ") for l in logs.splitlines()]
-    for pattern in record.cause_signature:
-        words = _words(pattern)
-        if words and any(all(w in line for w in words) for line in lines):
-            return pattern
-    return None
-
 
 _SYMPTOM_WORDS = set().union(*(f["strong"] for f in FAMILIES.values()))
 
