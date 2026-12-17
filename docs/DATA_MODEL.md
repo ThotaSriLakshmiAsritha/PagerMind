@@ -24,7 +24,7 @@ Each case has a unique alert title, logs, expected cause or null, and acceptable
 
 ## Fields added on demo-prep
 
-- **Incident**: `cause_key` (optional, `^[a-z0-9_]{3,60}$`, groups reworded causes), `supersedes` (optional `INC-…`, retires an older record), `similarity` (set from Hindsight's cosine at recall time, never stored).
-- **Resolution / approval edits**: optional `cause_key` and `supersedes`.
-- **Result**: `evidence_tier`, `families`, `failed_fix_warnings`, `warnings`, `unverified_hypotheses`.
+- **Incident**: `cause_key` (optional, `^[a-z0-9_]{3,60}$`, groups reworded causes), `supersedes` (optional `INC-…`, retires an older record), `cause_signature` (list of log patterns that confirmed the cause; a pattern matches when all its words appear in one normalized log line), `similarity` (set from Hindsight's cosine at recall time, never stored).
+- **Resolution / approval edits**: optional `cause_key`, `supersedes` and `cause_signature` (omitted: the suggestion from `/api/signature/suggest`; `[]`: no signature, so the record can never confirm a match).
+- **Result**: `evidence_tier`, `confirmed_by` (the signature pattern found in the current logs), `instruction_lines` (instruction-like log lines, shown as a badge, never change the decision), `families`, `failed_fix_warnings`, `warnings`, `unverified_hypotheses`.
 - **Incident IDs**: `INC-` plus the first 10 hex characters of SHA-256 over the normalized alert, normalized logs, and cause key (or root cause). The same failure re-approved with different notes keeps one ID.

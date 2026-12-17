@@ -58,7 +58,7 @@ Success returns the generated document ID, for example `{"retained":true,"incide
 
 ## POST /api/analyze — new result fields
 
-Each result also has `evidence_tier` (`generic`, `verified_repeat`, `similar_precedent`, `novel`, `conflict`), `families`, `failed_fix_warnings` (one line per recorded failed fix) and `warnings`. Evidence records carry `similarity` (Hindsight semantic score) when recalled live. The query sent to Hindsight is the normalized alert and logs. Reflect is no longer called inline.
+Each result also has `evidence_tier` (`generic`, `verified_repeat`, `similar_precedent`, `unconfirmed`, `novel`, `conflict`), `confirmed_by`, `instruction_lines`, `families`, `failed_fix_warnings` (one line per recorded failed fix) and `warnings`. Evidence records carry `similarity` (Hindsight semantic score) when recalled live. The query sent to Hindsight is the normalized alert and logs. Reflect is no longer called inline.
 
 ## POST /api/analyze/reflect
 
@@ -66,11 +66,13 @@ Body: `{alert, logs}`. Returns `{reflect_summary, warning}`. Only produces text 
 
 ## POST /api/resolutions — optional fields
 
-`cause_key` (`^[a-z0-9_]{3,60}$`) groups reworded causes for conflict detection. `supersedes` (`INC-…`) retires an older record. IDs come from the normalized alert, logs and cause, so re-approving the same failure with different notes keeps one ID. The same fields are accepted as edits on `POST /api/memory/{id}/approve`.
+`cause_key` (`^[a-z0-9_]{3,60}$`) groups reworded causes for conflict detection. `supersedes` (`INC-…`) retires an older record. IDs come from the normalized alert, logs and cause, so re-approving the same failure with different notes keeps one ID. `cause_signature` (up to 5 patterns, 3–80 characters) is the log evidence that confirmed the cause; omit it to use the suggestion. The same fields are accepted as edits on `POST /api/memory/{id}/approve`.
+
+`POST /api/signature/suggest` with `{root_cause, logs}` returns `{cause_signature: [...]}`: the root-cause words that co-occur in one log line, minus pure symptom words. The review form prefills it.
 
 ## GET /api/evaluation
 
-Creates a fresh `pm-eval-*` bank, seeds it, runs 24 cases through three systems and deletes the bank. Returns `bank_id`, `error`, `kinds`, `cases` (each with `no_memory`, `keyword_rag`, `hindsight` measurements: top, outcome, tier, evidence, engine, ms) and `systems` (per system: `top_cause`, `recall_at_3`, `family`, `escalation`, `confident_wrong` as `{passed,total,ci95}`, plus `latency_ms`). `systems` is null if Hindsight fails. This endpoint can incur Groq usage. See [metrics](EVALUATION.md).
+Creates a fresh `pm-eval-*` bank, seeds it, runs 24 cases through three systems and deletes the bank. Returns `bank_id`, `error`, `kinds`, `cases` (each with `no_memory`, `keyword_rag`, `hindsight` measurements: top, outcome, tier, evidence, engine, ms) and `systems` (per system: `top_cause`, `recall_at_3`, `family`, `escalation`, `confident_wrong` as `{passed,total,ci95}`, plus `latency_ms`). `set` is `main`, `heldout` or `lookalikes_v2`. Rules-only unless `groq=true` (one run spends a large share of the free tier's 100 requests a day). Each system also reports `escalated_right_candidate` and `engines` (groq / fallback / safety counts); the response has `denominators` explaining each metric's total. `systems` is null if Hindsight fails. See [metrics](EVALUATION.md).
 
 ## GET /api/evaluation/learning-curve
 

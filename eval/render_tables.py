@@ -97,6 +97,11 @@ if __name__ == "__main__":
         parts["heldout_groq"] = set_table(held_groq)
         parts["heldout_paired"] = paired_table(held, held_groq)
         parts["heldout_groq_cases"] = case_table(held_groq)
+    if (RUNS / "main-after-fix-2026-12-17.json").exists():
+        parts["main_after_fix"] = set_table(load("main-after-fix-2026-12-17.json"))
+        parts["curve_after_fix"] = curve_table(load("curve-after-fix-2026-12-17.json"))
+    if (RUNS / "main-groq-2026-12-17.json").exists() and (RUNS / "main-groq-2026-12-17.json").stat().st_size:
+        parts["main_paired"] = paired_table(main, load("main-groq-2026-12-17.json"))
     if (RUNS / "lookalikes_v2-2026-12-17.json").exists():
         v2, v2_groq = load("lookalikes_v2-2026-12-17.json"), load("lookalikes_v2-groq-2026-12-17.json")
         parts["v2"] = set_table(v2)
