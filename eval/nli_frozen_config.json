@@ -1,0 +1,15 @@
+{
+  "frozen": "2026-12-17, chosen on the main set only, before any v2/v3/v4 run in nli mode",
+  "config": "C",
+  "env": {
+    "PAGERMIND_VERIFIER_MODE": "nli",
+    "PAGERMIND_NLI_DISCONFIRMING": "1",
+    "PAGERMIND_RECALL_FLOOR": "0.50",
+    "PAGERMIND_NLI_ENTAIL": "0.65",
+    "PAGERMIND_NLI_CONTRA": "0.5"
+  },
+  "model": {"repo": "Xenova/nli-deberta-v3-xsmall", "revision": "2a4f614a701367a02d51389039afc998faeda637", "file": "onnx/model_quantized.onnx"},
+  "rule": "best Hindsight 'confirmed correct' on main with confidently wrong not above lexical (0/24)",
+  "tie_break": "B and C at entail 0.5 and 0.65 (any contra) tie at 2/24 confirmed, 0/24 confidently wrong. Picked C (the full design, with disconfirming claims) at the module defaults entail 0.65 / contra 0.5. Contra had no effect on main: true repeats score contradiction 0.96-1.00.",
+  "runs": "eval/runs/nli/{A,B,C,D}-main*.json, *-curve*.json, latency-*.json"
+}
