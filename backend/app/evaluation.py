@@ -24,7 +24,10 @@ from .text import normalize_log_template
 SYSTEMS = ("no_memory", "keyword_rag", "hindsight")
 # The held-out set's blind run (eval/runs/heldout-2026-12-17.json) was before the
 # confirmation fix; any run of it with current code is no longer blind.
-SET_LABELS = {"heldout": "after confirmation fix (not blind)"}
+SET_LABELS = {
+    "heldout": "after confirmation fix (not blind)",
+    "heldout_v3": "Freshest test set: written before the last round of changes, never tuned on",
+}
 
 
 # --- keyword RAG baseline ---------------------------------------------------

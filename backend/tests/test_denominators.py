@@ -116,3 +116,16 @@ def test_heldout_after_fix_run_label_matches_the_api():
     assert run["groq_key"] is False and run["groq_replies"] == 0
     original = json.loads((RUNS / "heldout-2026-12-17.json").read_text())
     assert "label" not in original
+
+
+def test_v3_headline_run_and_label():
+    from backend.app.eval_dataset import case_set
+    from backend.app.evaluation import SET_LABELS
+
+    run = json.loads((RUNS / "heldout_v3-2026-12-17.json").read_text())
+    assert len(case_set("heldout_v3")) == len(run["cases"]) == 15
+    assert run["groq_key"] is False and run["groq_replies"] == 0
+    h, k, n = (run["systems"][s] for s in ("hindsight", "keyword_rag", "no_memory"))
+    assert [x["right_cause_first"]["passed"] for x in (h, k, n)] == [7, 4, 0]
+    assert [x["confident_wrong"]["passed"] for x in (h, k, n)] == [1, 1, 9]
+    assert SET_LABELS["heldout_v3"].startswith("Freshest test set")

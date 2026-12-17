@@ -97,6 +97,9 @@ test("live investigation, human approval, escalation and metrics", async ({
   await page.locator(".event").first().click();
   await expect(page.locator("summary").first()).toBeVisible();
   await page.getByRole("button", { name: "Evaluation" }).click();
+  // The freshest set (v3) is the first, headline table.
+  await expect(page.locator("section.panel").first()).toHaveAttribute("data-testid", "v3-section");
+  await expect(page.getByTestId("v3-section")).toContainText("never tuned on");
   await page.getByRole("button", { name: "Run evaluation" }).click();
   await expect(page.getByRole("columnheader", { name: "Keyword RAG (BM25)" }).first()).toBeVisible({ timeout: 20000 });
   await expect(page.locator("tbody").nth(1).getByRole("row")).toHaveCount(24, {

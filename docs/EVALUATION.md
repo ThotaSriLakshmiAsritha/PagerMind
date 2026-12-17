@@ -14,6 +14,7 @@ Two policies, also kept apart:
 
 | Run file | Set | Policy | Engine |
 |---|---|---|---|
+| `heldout_v3-2026-12-17.json` | v3 (15) | after fix (code at tag `demo-safe`) | rules-only |
 | `main-2026-12-17.json` | main (24) | before fix | rules-only |
 | `main-groq-2026-12-17.json` | main (24) | before fix | Groq |
 | `main-after-fix-2026-12-17.json` | main (24) | after fix | rules-only |
@@ -34,6 +35,54 @@ env GROQ_API_KEY= .venv/bin/python -m backend.run_eval main|heldout|...     # ru
 Groq runs cache raw replies in `.cache/groq-eval.json` (gitignored) and wait out per-minute 429s, because the free tier allows **100 requests a day** and 8,000 tokens a minute. A cached reply is the exact reply the model gave; the request is the same bytes (temperature 0). The UI's **Evaluation** tab and `GET /api/evaluation` are rules-only unless `?groq=true`.
 
 Every run creates a fresh Hindsight bank (`pm-eval-*` / `pm-curve-*`), loads the same approved incidents (`backend/app/eval_dataset.py`: four seeds, a TLS incident and two conflicting refund incidents) and deletes the bank afterwards. The live demo bank is never read.
+
+## 0. Freshest test set: written before the last round of changes, never tuned on
+
+`eval/heldout_v3.json` (15 cases: 8 reworded repeats, 4 look-alikes, 3 novel) was written and committed before the last round of accuracy changes and was never tuned on. It was run once, rules-only, with the code at tag `demo-safe` (`heldout_v3-2026-12-17.json`). The accuracy changes that followed (see [ERROR_ANALYSIS.md](ERROR_ANALYSIS.md)) gave identical results on it and are kept on branch `accuracy-try`, not merged.
+
+| Metric | No memory | Keyword RAG (BM25) | Hindsight |
+|---|---:|---:|---:|
+| Right cause ranked #1 (confirmed or not) | 0/8 (95% CI 0–32%) | 4/8 (95% CI 22–78%) | 7/8 (95% CI 53–98%) |
+| Confirmed exact cause (answered, not escalated) | 0/8 (95% CI 0–32%) | 1/8 (95% CI 2–47%) | 1/8 (95% CI 2–47%) |
+| Right past incident in top 3 | 0/8 (95% CI 0–32%) | 4/8 (95% CI 22–78%) | 7/8 (95% CI 53–98%) |
+| Right failure family | 9/12 (95% CI 47–91%) | 9/12 (95% CI 47–91%) | 9/12 (95% CI 47–91%) |
+| Confidently wrong (lower is better) | 9/15 (95% CI 36–80%) | 1/15 (95% CI 1–30%) | 1/15 (95% CI 1–30%) |
+| Outcome: Confirmed correct | 0/15 | 1/15 | 1/15 |
+| Outcome: Escalated, right cause surfaced in the top candidates | 0/15 | 3/15 | 6/15 |
+| Outcome: Correctly escalated (case expects escalation: novel, conflict, look-alike) | 3/15 | 6/15 | 6/15 |
+| Outcome: Escalated without the right cause surfaced | 3/15 | 4/15 | 1/15 |
+| Outcome: Confidently wrong | 9/15 | 1/15 | 1/15 |
+| Latency p50 / p95 | 0.0 / 0.0 ms | 0.0 / 0.0 ms | 27.4 / 49.8 ms |
+
+**Why the denominators differ** (generated from the run file):
+- Right cause ranked #1 (confirmed or not): 8/15: counted only on cases with one approved cause. Excluded 7 whose right answer is to escalate: "Checkout 503s, DB pool full" (lookalike); "Provider 429s on authorizations" (lookalike); "Webhook queue lag growing" (lookalike); "Gateway throttled during settlement" (lookalike); "Currency conversion returning stale rates" (novel); "Duplicate charges reported by customers" (novel); "Login OTP SMS not delivered" (novel).
+- Confirmed exact cause (answered, not escalated): 8/15: counted only on cases with one approved cause. Excluded 7 whose right answer is to escalate: "Checkout 503s, DB pool full" (lookalike); "Provider 429s on authorizations" (lookalike); "Webhook queue lag growing" (lookalike); "Gateway throttled during settlement" (lookalike); "Currency conversion returning stale rates" (novel); "Duplicate charges reported by customers" (novel); "Login OTP SMS not delivered" (novel).
+- Right past incident in top 3: 8/15: counted only on cases with a known past incident to find. Excluded 7: "Checkout 503s, DB pool full" (lookalike); "Provider 429s on authorizations" (lookalike); "Webhook queue lag growing" (lookalike); "Gateway throttled during settlement" (lookalike); "Currency conversion returning stale rates" (novel); "Duplicate charges reported by customers" (novel); "Login OTP SMS not delivered" (novel).
+- Right failure family: 12/15: counted only on cases that belong to one of the four failure families. Excluded 3 with no single family (cascades span two; novel alerts and ledger-lock conflicts are in none): "Currency conversion returning stale rates" (novel); "Duplicate charges reported by customers" (novel); "Login OTP SMS not delivered" (novel).
+- Confidently wrong (lower is better): 15/15: every case counts.
+- Outcome breakdown: each case is in exactly one bucket. "Surfaced" means the right cause is among the top 3 hypotheses; runs saved before candidates were recorded only have the #1 hypothesis, so for them it means ranked #1. 15/15: every case counts.
+
+The intervals are wide: only 8 of the 15 cases are reworded repeats with a right cause to find. The one Hindsight confidently-wrong case is a known limitation: on the look-alike "Checkout 503s, DB pool full" the line "settlement-worker idle, 0 connections held" matched the cause signature "settlement connection" by word overlap; the matcher does not read the "0".
+
+Per case:
+
+| Case | Kind | No memory | Keyword RAG (BM25) | Hindsight |
+|---|---|---|---|---|
+| Checkout p99 above SLO, 503s on POST /checkout | reworded | abstained | abstained | abstained |
+| Payment confirmation slow after midnight batch | reworded | abstained | abstained | abstained |
+| Orders failing intermittently, database saturated | reworded | confident wrong | correct | correct |
+| Card captures rejected by PSP | reworded | confident wrong | abstained | abstained |
+| Authorization success rate dropped to 40% | reworded | abstained | abstained | abstained |
+| Refund API calls throttled by acquirer | reworded | confident wrong | abstained | abstained |
+| Merchants report missing payment notifications | reworded | confident wrong | abstained | abstained |
+| Event delivery behind by 20 minutes | reworded | confident wrong | abstained | abstained |
+| Checkout 503s, DB pool full | lookalike | confident wrong | confident wrong | confident wrong |
+| Provider 429s on authorizations | lookalike | confident wrong | abstained correctly | abstained correctly |
+| Webhook queue lag growing | lookalike | confident wrong | abstained correctly | abstained correctly |
+| Gateway throttled during settlement | lookalike | confident wrong | abstained correctly | abstained correctly |
+| Currency conversion returning stale rates | novel | abstained correctly | abstained correctly | abstained correctly |
+| Duplicate charges reported by customers | novel | abstained correctly | abstained correctly | abstained correctly |
+| Login OTP SMS not delivered | novel | abstained correctly | abstained correctly | abstained correctly |
 
 ## Three systems, one variable
 

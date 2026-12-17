@@ -232,6 +232,8 @@ export function Scoreboard() {
   const [report, setReport] = useState<Evaluation>();
   const [heldout, setHeldout] = useState<Evaluation>();
   const [heldBusy, setHeldBusy] = useState(false);
+  const [v3, setV3] = useState<Evaluation>();
+  const [v3Busy, setV3Busy] = useState(false);
   const [v2, setV2] = useState<Evaluation>();
   const [v2Busy, setV2Busy] = useState(false);
   const [curve, setCurve] = useState<LearningCurveReport>();
@@ -259,6 +261,17 @@ export function Scoreboard() {
       setError(String(e));
     } finally {
       setHeldBusy(false);
+    }
+  }
+  async function runV3() {
+    setV3Busy(true);
+    setError("");
+    try {
+      setV3(await api<Evaluation>("evaluation?set=heldout_v3"));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setV3Busy(false);
     }
   }
   async function runV2() {
@@ -292,6 +305,10 @@ export function Scoreboard() {
             <TrendingUp size={15} />
             {curveBusy ? "Running 20…" : "Run 20-incident curve"}
           </button>
+          <button onClick={() => void runV3()} disabled={v3Busy}>
+            <Play size={15} />
+            {v3Busy ? "Evaluating…" : "Run freshest set (v3)"}
+          </button>
           <button onClick={() => void runV2()} disabled={v2Busy}>
             <Play size={15} />
             {v2Busy ? "Evaluating…" : "Run look-alike v2"}
@@ -306,11 +323,28 @@ export function Scoreboard() {
           </button>
         </div>
       </div>
-      {(error || report?.error || heldout?.error || v2?.error || curve?.error) && (
+      {(error || report?.error || v3?.error || heldout?.error || v2?.error || curve?.error) && (
         <p className="warning">
-          {error || report?.error || heldout?.error || v2?.error || curve?.error}
+          {error || report?.error || v3?.error || heldout?.error || v2?.error || curve?.error}
         </p>
       )}
+
+      <section className="panel block" data-testid="v3-section">
+        <h3>Freshest test set: written before the last round of changes, never tuned on</h3>
+        <p>
+          15 cases: 8 reworded repeats, 4 look-alikes with a different root
+          cause and 3 novel incidents (right answer for those 7: escalate).
+          Committed before the last round of accuracy changes; those changes
+          gave identical results on it and were not merged.{" "}
+          <b>
+            The intervals are wide (n=8 reworded repeats). The one Hindsight
+            confidently-wrong case is a known limitation: "0 connections held"
+            was matched to the cause signature by word overlap.
+          </b>
+        </p>
+        {v3 && <SetReport report={v3} />}
+        {!v3 && <small>Run the freshest set (v3).</small>}
+      </section>
 
       <section className="panel block">
         <h3>Main set: three systems, one variable</h3>

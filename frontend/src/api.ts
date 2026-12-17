@@ -151,7 +151,7 @@ export type Measurement = Origin & {
   ms: number;
 };
 export type Evaluation = {
-  set: "main" | "heldout" | "lookalikes_v2";
+  set: "main" | "heldout" | "lookalikes_v2" | "heldout_v3";
   label?: string | null;
   bank_id: string | null;
   error: string | null;

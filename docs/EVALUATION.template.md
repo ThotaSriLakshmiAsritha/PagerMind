@@ -14,6 +14,7 @@ Two policies, also kept apart:
 
 | Run file | Set | Policy | Engine |
 |---|---|---|---|
+| `heldout_v3-2026-12-17.json` | v3 (15) | after fix (code at tag `demo-safe`) | rules-only |
 | `main-2026-12-17.json` | main (24) | before fix | rules-only |
 | `main-groq-2026-12-17.json` | main (24) | before fix | Groq |
 | `main-after-fix-2026-12-17.json` | main (24) | after fix | rules-only |
@@ -34,6 +35,18 @@ env GROQ_API_KEY= .venv/bin/python -m backend.run_eval main|heldout|...     # ru
 Groq runs cache raw replies in `.cache/groq-eval.json` (gitignored) and wait out per-minute 429s, because the free tier allows **100 requests a day** and 8,000 tokens a minute. A cached reply is the exact reply the model gave; the request is the same bytes (temperature 0). The UI's **Evaluation** tab and `GET /api/evaluation` are rules-only unless `?groq=true`.
 
 Every run creates a fresh Hindsight bank (`pm-eval-*` / `pm-curve-*`), loads the same approved incidents (`backend/app/eval_dataset.py`: four seeds, a TLS incident and two conflicting refund incidents) and deletes the bank afterwards. The live demo bank is never read.
+
+## 0. {{v3_label}}
+
+`eval/heldout_v3.json` (15 cases: 8 reworded repeats, 4 look-alikes, 3 novel) was written and committed before the last round of accuracy changes and was never tuned on. It was run once, rules-only, with the code at tag `demo-safe` (`heldout_v3-2026-12-17.json`). The accuracy changes that followed (see [ERROR_ANALYSIS.md](ERROR_ANALYSIS.md)) gave identical results on it and are kept on branch `accuracy-try`, not merged.
+
+{{v3}}
+
+{{v3_note}}
+
+Per case:
+
+{{v3_cases}}
 
 ## Three systems, one variable
 

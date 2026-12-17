@@ -158,9 +158,18 @@ def load(name):
     return with_derived(run) if run.get("systems") and "cases" in run else run
 
 
+V3_LABEL = "Freshest test set: written before the last round of changes, never tuned on"
+V3_NOTE = ("The intervals are wide: only 8 of the 15 cases are reworded repeats with a right cause to find. "
+           "The one Hindsight confidently-wrong case is a known limitation: on the look-alike \"Checkout 503s, DB pool full\" "
+           "the line \"settlement-worker idle, 0 connections held\" matched the cause signature \"settlement connection\" "
+           "by word overlap; the matcher does not read the \"0\".")
+
+
 def _parts():
     main, held, curve = load("main-2026-12-17.json"), load("heldout-2026-12-17.json"), load("curve-2026-12-17.json")
-    parts = {"main": set_table(main), "heldout": set_table(held), "heldout_cases": case_table(held), "curve": curve_table(curve)}
+    v3 = load("heldout_v3-2026-12-17.json")
+    parts = {"v3_label": V3_LABEL, "v3": set_table(v3), "v3_note": V3_NOTE, "v3_cases": case_table(v3),
+             "main": set_table(main), "heldout": set_table(held), "heldout_cases": case_table(held), "curve": curve_table(curve)}
     if (RUNS / "heldout-after-fix-2026-12-17.json").exists():
         after = load("heldout-after-fix-2026-12-17.json")
         parts["heldout_after_fix"] = labelled_columns([("original run, before fix (blind)", held), (after["label"], after)])

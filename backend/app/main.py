@@ -307,7 +307,7 @@ async def trigger_reflection():
 
 
 @app.get("/api/evaluation")
-async def evaluation(set: Literal["main", "heldout", "lookalikes_v2"] = "main", groq: bool = False):
+async def evaluation(set: Literal["main", "heldout", "lookalikes_v2", "heldout_v3"] = "main", groq: bool = False):
     """Rules-only unless groq=true: one UI click would otherwise spend about half
     of the free tier's 100 requests a day. Groq runs: backend/run_eval.py."""
     triage = GroqTriage()

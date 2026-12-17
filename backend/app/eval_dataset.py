@@ -133,6 +133,7 @@ CURVE = [
 
 HELDOUT_PATH = Path(__file__).resolve().parents[2] / "eval" / "heldout.json"
 LOOKALIKES_V2_PATH = HELDOUT_PATH.with_name("heldout_lookalikes_v2.json")
+HELDOUT_V3_PATH = HELDOUT_PATH.with_name("heldout_v3.json")
 
 
 def load_heldout(path: Path = HELDOUT_PATH) -> list[Case]:
@@ -150,4 +151,6 @@ def case_set(name: str) -> list[Case]:
         return load_heldout()
     if name == "lookalikes_v2":
         return load_heldout(LOOKALIKES_V2_PATH)
+    if name == "heldout_v3":
+        return load_heldout(HELDOUT_V3_PATH)
     raise ValueError(f"Unknown evaluation set: {name}")
