@@ -25,6 +25,16 @@ export function originLabel(result: Origin) {
 export type Result = Origin & {
   log_signal: string | null;
   confirmed_by?: string | null;
+  // NLI verifier mode only (PAGERMIND_VERIFIER_MODE=nli).
+  verification?: {
+    status: "CONFIRMED" | "REFUTED" | "UNCONFIRMED";
+    incident_id: string;
+    line: string | null;
+    entailment: number;
+    contradiction: number;
+    neutral: number;
+    reason: string;
+  } | null;
   instruction_lines?: number;
   reflect_summary?: string | null;
   hypotheses: string[];

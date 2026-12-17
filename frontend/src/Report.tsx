@@ -162,12 +162,31 @@ export function Report({
               {w}
             </small>
           ))}
-          {memory && result.confirmed_by && (
+          {memory && result.confirmed_by && !result.verification && (
             <small className="confirmed">
               Cause confirmed in these logs · <code>{result.confirmed_by}</code>
             </small>
           )}
-          {memory && result.evidence_tier === "unconfirmed" && (
+          {memory && result.verification?.status === "CONFIRMED" && (
+            <small className="confirmed" data-testid="nli-confirmed">
+              Cause confirmed by this log line (entailment{" "}
+              {result.verification.entailment.toFixed(2)}) ·{" "}
+              <code>{result.verification.line}</code>
+            </small>
+          )}
+          {memory && result.verification?.status === "REFUTED" && (
+            <p className="unconfirmed" role="note" data-testid="nli-refuted">
+              Matches {result.verification.incident_id}'s symptom, but this line
+              contradicts it: <code>{result.verification.line}</code>
+            </p>
+          )}
+          {memory && result.verification?.status === "UNCONFIRMED" && result.evidence_tier === "unconfirmed" && (
+            <p className="unconfirmed" role="note">
+              Same symptoms as {result.verification.incident_id}, but no log line
+              entails its cause. Shown as a candidate only.
+            </p>
+          )}
+          {memory && !result.verification && result.evidence_tier === "unconfirmed" && (
             <p className="unconfirmed" role="note">
               Same symptoms as {result.evidence[0]?.incident_id}, but its cause
               signature is not in these logs. Shown as a candidate only.

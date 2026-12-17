@@ -19,14 +19,18 @@ export function Review({
   const [approved, setApproved] = useState(false);
   const [signature, setSignature] = useState("");
   const [sigTouched, setSigTouched] = useState(false);
+  const [claim, setClaim] = useState("");
+  const [claimTouched, setClaimTouched] = useState(false);
+  const [disclaim, setDisclaim] = useState("");
   async function suggest(root_cause: string) {
-    if (sigTouched || root_cause.trim().length < 3) return;
+    if ((sigTouched && claimTouched) || root_cause.trim().length < 3) return;
     try {
-      const s = await api<{ cause_signature: string[] }>("signature/suggest", {
+      const s = await api<{ cause_signature: string[]; confirming_claim?: string }>("signature/suggest", {
         root_cause,
         logs: input.logs,
       });
-      setSignature(s.cause_signature.join("\n"));
+      if (!sigTouched) setSignature(s.cause_signature.join("\n"));
+      if (!claimTouched && s.confirming_claim) setClaim(s.confirming_claim);
     } catch {
       /* the reviewer can still type one */
     }
@@ -57,6 +61,8 @@ export function Review({
                 .split("\n")
                 .map((l) => l.trim())
                 .filter(Boolean),
+              confirming_claim: claim.trim(),
+              disconfirming_claim: disclaim.trim(),
               approved,
             });
             done(result.incident_id);
@@ -112,6 +118,33 @@ export function Review({
             pattern appears in one log line. Leave empty and it will never
             confirm.
           </small>
+        </label>
+        <label>
+          Confirming claim (NLI verifier mode)
+          <input
+            aria-label="Confirming claim"
+            value={claim}
+            maxLength={200}
+            placeholder="Logs show <root cause>"
+            onChange={(e) => {
+              setClaimTouched(true);
+              setClaim(e.target.value);
+            }}
+          />
+          <small>
+            A sentence one of the next alert's log lines must entail. Empty:
+            the NLI verifier never confirms this incident.
+          </small>
+        </label>
+        <label>
+          Disconfirming claim (optional)
+          <input
+            aria-label="Disconfirming claim"
+            value={disclaim}
+            maxLength={200}
+            placeholder="A log line that would rule this cause out"
+            onChange={(e) => setDisclaim(e.target.value)}
+          />
         </label>
         <label>
           Cause key (optional, groups reworded causes)

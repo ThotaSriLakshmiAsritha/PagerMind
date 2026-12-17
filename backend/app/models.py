@@ -13,6 +13,9 @@ CauseKey = Annotated[
 Signature = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=3, max_length=80)
 ]
+Claim = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=200)
+]
 Note = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=4, max_length=500)
 ]
@@ -40,6 +43,9 @@ class Resolution(Alert):
     supersedes: str | None = Field(default=None, pattern=r"^INC-[A-Z0-9]{3,12}$")
     # None: use the suggested signature. []: no signature (memory can never confirm).
     cause_signature: list[Signature] | None = Field(default=None, max_length=5)
+    # NLI verifier mode only. None: use the suggested claim. "": no claim (never confirms).
+    confirming_claim: Claim | None = None
+    disconfirming_claim: Claim = ""
 
 
 class Incident(Alert):
@@ -54,6 +60,10 @@ class Incident(Alert):
     cause_key: str | None = None
     supersedes: str | None = None
     cause_signature: list[str] = []
+    # NLI verifier mode only: a declarative sentence today's logs must entail
+    # (premise = one log line), and optionally one that would rule the cause out.
+    confirming_claim: str = ""
+    disconfirming_claim: str = ""
     # Set from Hindsight recall scores; never stored.
     similarity: float | None = None
 
@@ -63,6 +73,17 @@ class UnverifiedHypothesis(BaseModel):
     log_line: str
     check: str
     model: str
+
+
+class Verification(BaseModel):
+    """NLI verifier mode only: the decisive line for the top cause."""
+    status: Literal["CONFIRMED", "REFUTED", "UNCONFIRMED"]
+    incident_id: str
+    line: str | None = None
+    entailment: float = 0.0
+    contradiction: float = 0.0
+    neutral: float = 0.0
+    reason: str = ""
 
 
 class Result(BaseModel):
@@ -82,6 +103,8 @@ class Result(BaseModel):
     ] = "generic"
     # The cause_signature pattern found in the current logs, if any.
     confirmed_by: str | None = None
+    # NLI verifier mode only (PAGERMIND_VERIFIER_MODE=nli); None in lexical mode.
+    verification: Verification | None = None
     # Instruction-like log lines. Shown as a badge, ignored, never change the decision.
     instruction_lines: int = 0
     families: list[str] = []
@@ -113,6 +136,8 @@ class PostMortemDraft(Alert):
     generated_by: Literal["groq", "rules"]
     # Suggested log pattern that confirms the cause; the reviewer can edit it.
     cause_signature: list[str] = []
+    confirming_claim: str = ""
+    disconfirming_claim: str = ""
     status: Literal["pending", "approved", "edited", "rejected"] = "pending"
     retained_incident_id: str | None = None
     created_at: str
@@ -127,6 +152,8 @@ class CurateDraftRequest(BaseModel):
     supersedes: str | None = Field(default=None, pattern=r"^INC-[A-Z0-9]{3,12}$")
     # None: use the suggested signature. []: no signature (memory can never confirm).
     cause_signature: list[Signature] | None = Field(default=None, max_length=5)
+    confirming_claim: Claim | None = None
+    disconfirming_claim: Claim | None = None
 
 
 class MentalModelPattern(BaseModel):

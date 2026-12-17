@@ -27,7 +27,7 @@ from .models import (
     ResolveIncidentRequest,
 )
 from .postmortem import ReviewQueue, synthesize_postmortem
-from .service import compare, memory_diff, suggest_signature
+from .service import compare, get_verifier, memory_diff, suggest_claim, suggest_signature, verifier_mode
 from .simulator import alert_stream, emit_alert
 from .text import normalize_log_template
 from .synthetic_data import ALERTS
@@ -39,6 +39,11 @@ queue = ReviewQueue()
 
 @asynccontextmanager
 async def lifespan(_app):
+    if verifier_mode() == "nli":
+        # Loads the cached model once and warms it up; logs a warning and fails
+        # closed (every check UNCONFIRMED) if the model is missing.
+        verifier = get_verifier()
+        log.info("Verifier mode nli, model %s", "loaded" if verifier.predict else "MISSING (fail closed)")
     yield
     await memory.close()
 
@@ -92,11 +97,17 @@ def _incident_from_fields(
     cause_key: str | None = None,
     supersedes: str | None = None,
     cause_signature: list[str] | None = None,
+    confirming_claim: str | None = None,
+    disconfirming_claim: str | None = None,
 ) -> Incident:
     if cause_signature is None:
         cause_signature = suggest_signature(root_cause, logs)
+    if confirming_claim is None:
+        confirming_claim = suggest_claim(root_cause)
     return Incident(
         cause_signature=cause_signature,
+        confirming_claim=confirming_claim,
+        disconfirming_claim=disconfirming_claim or "",
         alert=alert,
         logs=logs,
         root_cause=root_cause,
@@ -171,7 +182,8 @@ class SignatureRequest(BaseModel):
 @app.post("/api/signature/suggest")
 def signature_suggest(request: SignatureRequest):
     """Prefill for the reviewer: a log pattern that would confirm this cause next time."""
-    return {"cause_signature": suggest_signature(request.root_cause, request.logs)}
+    return {"cause_signature": suggest_signature(request.root_cause, request.logs),
+            "confirming_claim": suggest_claim(request.root_cause)}
 
 
 @app.post("/api/memory/diff")
@@ -253,6 +265,16 @@ async def approve_memory(draft_id: str, edits: CurateDraftRequest | None = None)
             if edits and edits.cause_signature is not None
             else draft.cause_signature or None
         ),
+        confirming_claim=(
+            edits.confirming_claim
+            if edits and edits.confirming_claim is not None
+            else draft.confirming_claim or None
+        ),
+        disconfirming_claim=(
+            edits.disconfirming_claim
+            if edits and edits.disconfirming_claim is not None
+            else draft.disconfirming_claim
+        ),
     )
     try:
         await memory.retain(record)
@@ -307,7 +329,7 @@ async def trigger_reflection():
 
 
 @app.get("/api/evaluation")
-async def evaluation(set: Literal["main", "heldout", "lookalikes_v2"] = "main", groq: bool = False):
+async def evaluation(set: Literal["main", "heldout", "lookalikes_v2", "heldout_v3", "v4"] = "main", groq: bool = False):
     """Rules-only unless groq=true: one UI click would otherwise spend about half
     of the free tier's 100 requests a day. Groq runs: backend/run_eval.py."""
     triage = GroqTriage()

@@ -1,13 +1,14 @@
 """One transparent decision policy. Only recall can supply historical outcomes."""
 
 import asyncio
+import os
 import re
 from collections import defaultdict
 from datetime import UTC, date, datetime
 
 from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
-from .models import Alert, DiffIncident, Incident, MemoryDiff, Result
+from .models import Alert, DiffIncident, Incident, MemoryDiff, Result, Verification
 from .signatures import signature_hit
 from .text import instruction_like_lines, normalize_log_template
 
@@ -16,6 +17,60 @@ from .text import instruction_like_lines, normalize_log_template
 # paraphrases 0.44-0.61, unrelated incidents <= 0.47.
 SIM_STRONG = 0.70
 SIM_WEAK = 0.50
+
+
+def recall_floor() -> float:
+    """Weak-match floor; PAGERMIND_RECALL_FLOOR overrides it (default SIM_WEAK)."""
+    return float(os.environ.get("PAGERMIND_RECALL_FLOOR", SIM_WEAK))
+
+
+# --- verifier mode ------------------------------------------------------------
+# lexical (default): the cause-signature matcher decides confirmation.
+# nli: backend/app/verifier.py decides it from confirming/disconfirming claims.
+
+
+def verifier_mode() -> str:
+    return os.environ.get("PAGERMIND_VERIFIER_MODE", "lexical").strip().lower()
+
+
+_verifier = None
+
+
+def get_verifier():
+    """The NLI verifier, loaded once (model warm-up included). Fails closed if the
+    model is missing: every verdict is then UNCONFIRMED."""
+    global _verifier
+    if _verifier is None:
+        from .nli_model import load_or_none
+        from .verifier import CONTRA_THRESHOLD, ENTAIL_THRESHOLD, NeuroSymbolicVerifier
+
+        _verifier = NeuroSymbolicVerifier(
+            load_or_none(),
+            entail=float(os.environ.get("PAGERMIND_NLI_ENTAIL", ENTAIL_THRESHOLD)),
+            contra=float(os.environ.get("PAGERMIND_NLI_CONTRA", CONTRA_THRESHOLD)),
+        )
+    return _verifier
+
+
+def _nli_gate(alert: Alert, backing: list[Incident]) -> tuple[str | None, Verification | None]:
+    """(confirming line or None, the verdict to show). REFUTED records never confirm."""
+    from .verifier import Claim
+
+    use_disconfirming = os.environ.get("PAGERMIND_NLI_DISCONFIRMING", "1") != "0"
+    claims = [Claim(r.confirming_claim, r.disconfirming_claim if use_disconfirming else "") for r in backing]
+    verdicts = get_verifier().verify_many(alert.logs, claims)
+    pairs = list(zip(backing, verdicts))
+    shown = (
+        next((p for p in pairs if p[1].status == "CONFIRMED"), None)
+        or next((p for p in pairs if p[1].status == "REFUTED"), None)
+        or (pairs[0] if pairs else None)
+    )
+    if shown is None:
+        return None, None
+    r, v = shown
+    out = Verification(status=v.status, incident_id=r.incident_id, line=v.line, entailment=round(v.entailment, 4),
+                       contradiction=round(v.contradiction, 4), neutral=round(v.neutral, 4), reason=v.reason)
+    return (v.line if v.status == "CONFIRMED" else None), out
 
 
 async def compare(
@@ -149,6 +204,11 @@ def suggest_signature(root_cause: str, logs: str) -> list[str]:
     return [" ".join(best[:3])] if best else []
 
 
+def suggest_claim(root_cause: str) -> str:
+    """Prefill for the reviewer's confirming claim (NLI verifier mode)."""
+    return f"Logs show {root_cause}"
+
+
 def confirm_check(record: Incident) -> str:
     if record.cause_signature:
         quoted = " or ".join(f"'{p}'" for p in record.cause_signature[:2])
@@ -167,7 +227,7 @@ def matches(alert: Alert, words: set[str], families: list[str], record: Incident
     if record.similarity is not None:
         # A weak match counts only when no keyword family contradicts it.
         return record.similarity >= SIM_STRONG or (
-            record.similarity >= SIM_WEAK and (same_family or not families)
+            record.similarity >= recall_floor() and (same_family or not families)
         )
     # Offline fallback (no Hindsight score): shared failure signal and >=2 shared terms.
     common = rec_words & words
@@ -212,10 +272,14 @@ def diagnose(alert: Alert, records: list[Incident] | None = None) -> Result:
 
     # Cause-signature gate: the top cause must be confirmed by the current logs.
     confirmed_by = None
+    verification = None
     unconfirmed = False
     if evidence and not conflict and ranked:
         backing = [r for r in evidence if cause_key(r) == ranked[0][0]]
-        confirmed_by = next((hit for r in backing if (hit := signature_hit(r, alert.logs))), None)
+        if verifier_mode() == "nli":
+            confirmed_by, verification = _nli_gate(alert, backing)
+        else:
+            confirmed_by = next((hit for r in backing if (hit := signature_hit(r, alert.logs))), None)
         unconfirmed = confirmed_by is None
 
     warnings = []
@@ -228,8 +292,15 @@ def diagnose(alert: Alert, records: list[Incident] | None = None) -> Result:
             ]
         elif unconfirmed:
             top_record = next(r for r in evidence if cause_key(r) == ranked[0][0])
+            first = confirm_check(top_record)
+            if verification is not None and verification.status == "REFUTED":
+                first = (f"Matches {verification.incident_id}'s symptom, but this line contradicts it: "
+                         f"{verification.line}")
+            elif verification is not None:
+                claim = top_record.confirming_claim or "(no confirming claim recorded)"
+                first = f"Confirm or rule out {top_record.incident_id}: look for a log line showing: {claim}"
             steps = [
-                confirm_check(top_record),
+                first,
                 "Similar past incident not confirmed by the current logs. Escalate for human review.",
             ]
         else:
@@ -271,6 +342,7 @@ def diagnose(alert: Alert, records: list[Incident] | None = None) -> Result:
         escalation=escalate,
         uncertainty="High" if escalate or not evidence else "Moderate",
         confirmed_by=confirmed_by,
+        verification=verification,
         instruction_lines=instruction_like_lines(alert.logs),
         evidence_tier=tier,
         families=families,

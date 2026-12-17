@@ -18,7 +18,7 @@ from .eval_dataset import CURVE, EVAL_SEEDS, case_set
 from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
 from .models import Alert, Incident, Result
-from .service import diagnose, suggest_signature, terms
+from .service import diagnose, suggest_claim, suggest_signature, terms
 from .text import normalize_log_template
 
 SYSTEMS = ("no_memory", "keyword_rag", "hindsight")
@@ -244,6 +244,7 @@ async def evaluate_learning_curve(memory_factory=None):
                 failed_fix=sc.failed_fix,
                 # The reviewer accepts the suggested signature unedited.
                 cause_signature=suggest_signature(sc.expected_cause, sc.logs),
+                confirming_claim=suggest_claim(sc.expected_cause),
                 source="review",
                 date=time.strftime("%Y-%m-%d"),
             )

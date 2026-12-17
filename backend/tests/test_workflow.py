@@ -215,4 +215,4 @@ def test_suggested_signature_and_reviewer_override(provider):
     body["cause_signature"] = ["x" * 81]
     assert client.post("/api/resolutions", json=body).status_code == 422
     suggested = client.post("/api/signature/suggest", json={"root_cause": "Missing font bundle", "logs": "font bundle missing"}).json()
-    assert suggested == {"cause_signature": ["font bundle"]}
+    assert suggested == {"cause_signature": ["font bundle"], "confirming_claim": "Logs show Missing font bundle"}

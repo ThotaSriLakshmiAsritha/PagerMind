@@ -43,6 +43,13 @@ REWORDINGS = [
     },
 ]
 
+# Claims for the optional NLI verifier (PAGERMIND_VERIFIER_MODE=nli). Each seed's
+# confirming_claim is one declarative sentence derived ONLY from that seed's own
+# root_cause and resolution text below. A disconfirming_claim is written only when
+# the seed's own text names something that would rule the cause out (INC-088: its
+# resolution names a retry limit and backoff); otherwise it is left empty. No eval
+# file was consulted for the wording. Caveat: the author had read eval/v4_blind.json
+# (pasted into the session) before writing these; see docs/NLI_VERIFIER.md.
 SEEDS = [
     Incident(
         incident_id="INC-104",
@@ -50,6 +57,7 @@ SEEDS = [
         alert="Checkout DB pool exhausted",
         logs="db_pool acquire timeout active 50/50 worker settlement checkout 503",
         root_cause="Settlement worker holds idle connections",
+        confirming_claim="The settlement worker is holding idle database connections.",
         failed_fix="Flushing the checkout cache had no effect.",
         resolution="Released idle settlement leases and reset the pool.",
         date="2026-11-23",
@@ -61,6 +69,7 @@ SEEDS = [
         alert="Checkout latency during settlement",
         logs="settlement worker db_pool acquire timeout active 48/48",
         root_cause="Settlement worker holds idle connections",
+        confirming_claim="The settlement worker is not releasing its database connection leases.",
         failed_fix="Adding checkout replicas increased pool contention.",
         resolution="Fixed the lease cleanup path in the settlement worker.",
         date="2026-11-07",
@@ -72,6 +81,8 @@ SEEDS = [
         alert="Gateway quota exceeded",
         logs="gateway retry burst HTTP 429 provider quota",
         root_cause="Unbounded gateway retries",
+        confirming_claim="The gateway is retrying requests without a limit or backoff.",
+        disconfirming_claim="The gateway retries are limited and use backoff.",
         resolution="Restored the retry limit and backoff policy.",
         date="2026-10-21",
         source="seed",
@@ -82,6 +93,7 @@ SEEDS = [
         alert="Webhook backlog",
         logs="webhook queue lag consumer stalled partition",
         root_cause="Stalled webhook partition consumer",
+        confirming_claim="A webhook partition consumer is stalled.",
         resolution="Restored the consumer assignment for the blocked partition.",
         date="2026-10-06",
         source="seed",

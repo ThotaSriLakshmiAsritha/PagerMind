@@ -19,6 +19,8 @@ RETRY = "Unbounded gateway retries"
 QUEUE = "Stalled webhook partition consumer"
 TLS = "Expired partner TLS bundle in the webhook truststore"
 
+# confirming_claim / disconfirming_claim: written the same way as in
+# synthetic_data.py, from each seed's own root_cause and resolution only.
 EXTRA_SEEDS = [
     Incident(
         incident_id="INC-075",
@@ -26,6 +28,7 @@ EXTRA_SEEDS = [
         alert="Partner webhook TLS failure",
         logs="tls handshake failed partner webhook truststore certificate expired",
         root_cause=TLS,
+        confirming_claim="The partner certificate in the webhook truststore has expired.",
         failed_fix="Restarting webhook pods did not renew the truststore.",
         resolution="Rotated the partner CA bundle in the webhook truststore.",
         date="2026-09-30",
@@ -37,6 +40,7 @@ EXTRA_SEEDS = [
         alert="Refund batch stuck",
         logs="refund batch waiting on ledger lock for 600s",
         root_cause="Refund worker deadlock on ledger rows",
+        confirming_claim="The refund worker is deadlocked on ledger rows.",
         resolution="Killed the deadlocked refund session after owner approval.",
         date="2026-09-12",
         source="seed",
@@ -47,6 +51,7 @@ EXTRA_SEEDS = [
         alert="Refund batch stuck",
         logs="refund batch waiting on ledger lock for 540s",
         root_cause="Nightly ledger reconciliation holding table locks",
+        confirming_claim="The nightly ledger reconciliation is holding table locks.",
         resolution="Moved reconciliation outside the refund window.",
         date="2026-09-14",
         source="seed",
@@ -133,6 +138,23 @@ CURVE = [
 
 HELDOUT_PATH = Path(__file__).resolve().parents[2] / "eval" / "heldout.json"
 LOOKALIKES_V2_PATH = HELDOUT_PATH.with_name("heldout_lookalikes_v2.json")
+HELDOUT_V3_PATH = HELDOUT_PATH.with_name("heldout_v3.json")
+V4_PATH = HELDOUT_PATH.with_name("v4_blind.json")
+# Every seed incident with a given cause (v4 names one incident id per case).
+_IDS_BY_CAUSE: dict[str, tuple[str, ...]] = {}
+
+
+def load_v4(path: Path = V4_PATH) -> list[Case]:
+    """v4 uses its own schema: map expected_cause/expected_family and the cause's seed ids."""
+    if not _IDS_BY_CAUSE:
+        for r in EVAL_SEEDS:
+            _IDS_BY_CAUSE[r.root_cause] = _IDS_BY_CAUSE.get(r.root_cause, ()) + (r.incident_id,)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return [
+        Case(c["category"], c["alert"], c["logs"], c["expected_cause"], c["expected_family"],
+             _IDS_BY_CAUSE.get(c["expected_cause"], ()) if c["expected_cause"] else ())
+        for c in data["cases"]
+    ]
 
 
 def load_heldout(path: Path = HELDOUT_PATH) -> list[Case]:
@@ -150,4 +172,8 @@ def case_set(name: str) -> list[Case]:
         return load_heldout()
     if name == "lookalikes_v2":
         return load_heldout(LOOKALIKES_V2_PATH)
+    if name == "heldout_v3":
+        return load_heldout(HELDOUT_V3_PATH)
+    if name == "v4":
+        return load_v4()
     raise ValueError(f"Unknown evaluation set: {name}")
