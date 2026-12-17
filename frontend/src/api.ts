@@ -127,6 +127,7 @@ export const systemLabel: Record<SystemName, string> = {
 export type Ratio = { passed: number; total: number; ci95: number[] | null };
 export type SystemSummary = {
   top_cause: Ratio;
+  right_cause_first?: Ratio;
   recall_at_3: Ratio;
   family: Ratio;
   escalation: Ratio;

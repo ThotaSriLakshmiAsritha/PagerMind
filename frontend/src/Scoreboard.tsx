@@ -13,7 +13,8 @@ import {
 const systems: SystemName[] = ["no_memory", "keyword_rag", "hindsight"];
 
 const metrics: [string, string, string][] = [
-  ["top_cause", "Exact cause on cases with a known answer", "higher"],
+  ["right_cause_first", "Right cause ranked #1 (confirmed or not)", "higher"],
+  ["top_cause", "Confirmed exact cause (answered, not escalated)", "higher"],
   ["recall_at_3", "Right past incident in the top 3", "higher"],
   ["family", "Right failure family", "higher"],
   ["escalation", "Right call on whether to escalate", "higher"],
@@ -98,6 +99,11 @@ function SetReport({ report }: { report: Evaluation }) {
   if (!report.systems) return null;
   return (
           <>
+            <p className="framing" data-testid="framing">
+              Memory surfaces the right past incident; it confirms only when
+              today's logs prove it, otherwise it escalates with the confirming
+              check.
+            </p>
             <table>
               <thead>
                 <tr>
@@ -140,7 +146,7 @@ function SetReport({ report }: { report: Evaluation }) {
                 <ul>
                   {metrics.map(([key, label]) => (
                     <li key={key}>
-                      <strong>{label}:</strong> {report.denominators![key]}
+                      <strong>{label}:</strong> {report.denominators![key] ?? "n/a"}
                     </li>
                   ))}
                 </ul>

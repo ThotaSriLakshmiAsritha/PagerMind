@@ -291,3 +291,44 @@ test("instruction-like log text shows a badge on both cards and does not change 
   expect(await top(page.locator("article").first())).toBe(cleanBase);
   await expect(memory).not.toContainText("human escalation required");
 });
+
+function mockEvaluation(withNewMetric: boolean) {
+  const r = (passed: number, total: number) => ({ passed, total, ci95: [0, 100] });
+  const system = (first: number, confirmed: number) => ({
+    ...(withNewMetric ? { right_cause_first: r(first, 15) } : {}),
+    top_cause: r(confirmed, 15),
+    recall_at_3: r(first, 15),
+    family: r(13, 15),
+    escalation: r(15, 24),
+    confident_wrong: r(0, 24),
+    latency_ms: { p50: 1, p95: 2 },
+  });
+  return {
+    set: "main", bank_id: "pm-eval-x", error: null, kinds: {}, cases: [],
+    systems: { no_memory: system(0, 0), keyword_rag: system(12, 5), hindsight: system(13, 6) },
+    denominators: withNewMetric ? { right_cause_first: "15/24: cases with one approved cause." } : {},
+  };
+}
+
+test("evaluation shows right cause ranked first next to confirmed exact cause", async ({ page }) => {
+  await page.route("**/api/evaluation?*", (route) => route.fulfill({ json: mockEvaluation(true) }));
+  await page.route("**/api/evaluation", (route) => route.fulfill({ json: mockEvaluation(true) }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Evaluation" }).click();
+  await page.getByRole("button", { name: "Run evaluation" }).click();
+  const first = page.locator("tr", { hasText: "Right cause ranked #1 (confirmed or not)" }).first();
+  const confirmed = page.locator("tr", { hasText: "Confirmed exact cause" }).first();
+  await expect(first).toContainText("13 / 15");
+  await expect(confirmed).toContainText("6 / 15");
+  await expect(page.getByTestId("framing").first()).toContainText("confirms only when today's logs prove it");
+});
+
+test("evaluation shows n/a when an older backend has no right_cause_first", async ({ page }) => {
+  await page.route("**/api/evaluation", (route) => route.fulfill({ json: mockEvaluation(false) }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Evaluation" }).click();
+  await page.getByRole("button", { name: "Run evaluation" }).click();
+  const first = page.locator("tr", { hasText: "Right cause ranked #1 (confirmed or not)" }).first();
+  await expect(first).toContainText("n/a");
+  await expect(page.locator("tr", { hasText: "Confirmed exact cause" }).first()).toContainText("6 / 15");
+});
