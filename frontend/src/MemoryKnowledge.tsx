@@ -37,7 +37,8 @@ export function MemoryKnowledge({
     resolution: string;
     cause_key: string;
     supersedes: string;
-  }>({ root_cause: "", failed_fix: "", resolution: "", cause_key: "", supersedes: "" });
+    cause_signature: string;
+  }>({ root_cause: "", failed_fix: "", resolution: "", cause_key: "", supersedes: "", cause_signature: "" });
   const [busyId, setBusyId] = useState("");
   const [reflecting, setReflecting] = useState(false);
   const [error, setError] = useState("");
@@ -88,6 +89,10 @@ export function MemoryKnowledge({
               failed_fix: edits.failed_fix || null,
               cause_key: edits.cause_key || null,
               supersedes: edits.supersedes || null,
+              cause_signature: edits.cause_signature
+                .split("\n")
+                .map((l) => l.trim())
+                .filter(Boolean),
             }
           : {};
       await api(`memory/${draft.draft_id}/approve`, body);
@@ -246,6 +251,17 @@ export function MemoryKnowledge({
                         />
                       </label>
                       <label>
+                        Cause signature (one log pattern per line)
+                        <textarea
+                          aria-label="Cause signature"
+                          rows={2}
+                          value={edits.cause_signature}
+                          onChange={(e) =>
+                            setEdits({ ...edits, cause_signature: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
                         Supersedes (optional)
                         <input
                           placeholder="INC-…"
@@ -323,6 +339,7 @@ export function MemoryKnowledge({
                               resolution: d.resolution,
                               cause_key: "",
                               supersedes: "",
+                              cause_signature: (d.cause_signature ?? []).join("\n"),
                             });
                           }
                         }}

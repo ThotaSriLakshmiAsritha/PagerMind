@@ -18,6 +18,7 @@ const metrics: [string, string, string][] = [
   ["family", "Right failure family", "higher"],
   ["escalation", "Right call on whether to escalate", "higher"],
   ["confident_wrong", "Confidently wrong (not escalated, wrong answer)", "lower"],
+  ["escalated_right_candidate", "Escalated, right past cause shown as unconfirmed candidate", "info"],
 ];
 
 const outcomeText = {
@@ -111,11 +112,13 @@ function SetReport({ report }: { report: Evaluation }) {
                   <tr key={key}>
                     <td>
                       {label}
-                      <small>{better} is better</small>
+                      <small>{better === "info" ? "cost of the confirmation gate" : `${better} is better`}</small>
                     </td>
                     {systems.map((s) => (
                       <td key={s}>
-                        {cell(report.systems![s][key as "top_cause"])}
+                        {report.systems![s][key as "top_cause"]
+                          ? cell(report.systems![s][key as "top_cause"])
+                          : "n/a"}
                       </td>
                     ))}
                   </tr>
@@ -195,6 +198,8 @@ export function Scoreboard() {
   const [report, setReport] = useState<Evaluation>();
   const [heldout, setHeldout] = useState<Evaluation>();
   const [heldBusy, setHeldBusy] = useState(false);
+  const [v2, setV2] = useState<Evaluation>();
+  const [v2Busy, setV2Busy] = useState(false);
   const [curve, setCurve] = useState<LearningCurveReport>();
   const [busy, setBusy] = useState(false);
   const [curveBusy, setCurveBusy] = useState(false);
@@ -222,6 +227,17 @@ export function Scoreboard() {
       setHeldBusy(false);
     }
   }
+  async function runV2() {
+    setV2Busy(true);
+    setError("");
+    try {
+      setV2(await api<Evaluation>("evaluation?set=lookalikes_v2"));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setV2Busy(false);
+    }
+  }
   async function runCurve() {
     setCurveBusy(true);
     setError("");
@@ -242,6 +258,10 @@ export function Scoreboard() {
             <TrendingUp size={15} />
             {curveBusy ? "Running 20…" : "Run 20-incident curve"}
           </button>
+          <button onClick={() => void runV2()} disabled={v2Busy}>
+            <Play size={15} />
+            {v2Busy ? "Evaluating…" : "Run look-alike v2"}
+          </button>
           <button onClick={() => void runHeldout()} disabled={heldBusy}>
             <Play size={15} />
             {heldBusy ? "Evaluating…" : "Run held-out set"}
@@ -252,9 +272,9 @@ export function Scoreboard() {
           </button>
         </div>
       </div>
-      {(error || report?.error || heldout?.error || curve?.error) && (
+      {(error || report?.error || heldout?.error || v2?.error || curve?.error) && (
         <p className="warning">
-          {error || report?.error || heldout?.error || curve?.error}
+          {error || report?.error || heldout?.error || v2?.error || curve?.error}
         </p>
       )}
 
@@ -263,7 +283,8 @@ export function Scoreboard() {
         <p>
           Every run creates a fresh Hindsight bank, loads the same approved
           incidents, and deletes the bank afterwards. All three systems share
-          the policy, the Groq ranking and the safety rules. Only the retriever
+          the policy and the safety rules. Runs here are rules-only to save
+          the Groq daily quota; Groq runs are in docs/EVALUATION.md. Only the retriever
           differs: none, BM25 keyword search, or Hindsight semantic recall.
           Cases cover repeats, paraphrases, cascades, decoys, conflicting
           history, novel incidents and a prompt injection.{" "}
@@ -287,6 +308,19 @@ export function Scoreboard() {
         </p>
         {heldout && <SetReport report={heldout} />}
         {!heldout && <small>Run the held-out set.</small>}
+      </section>
+
+      <section className="panel block">
+        <h3>Look-alike set v2: the test of the cause-signature fix</h3>
+        <p>
+          8 alerts with the same symptoms as a past incident but a different
+          root cause (right answer: escalate), 3 of them deliberately mention
+          the old cause's component, plus 4 true repeats as controls. Written
+          and committed before the fix existed. Memory answers with confidence
+          only when the matched incident's cause signature is in the logs.
+        </p>
+        {v2 && <SetReport report={v2} />}
+        {!v2 && <small>Run the look-alike set.</small>}
       </section>
 
       <section className="panel block">

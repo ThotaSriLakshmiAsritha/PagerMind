@@ -1212,6 +1212,20 @@ form small {
   background: #fef3c7;
   color: #92400e;
 }
+.tier.unconfirmed {
+  background: #ffedd5;
+  color: #9a3412;
+}
+p.unconfirmed {
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-left: 3px solid #f97316;
+  background: #fff7ed;
+  font-size: 13px;
+}
+small.confirmed code {
+  background: #dcfce7;
+}
 .tier.novel,
 .tier.conflict {
   background: #e2e8f0;

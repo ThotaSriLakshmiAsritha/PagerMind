@@ -13,7 +13,7 @@ def reviewed():
     return SEEDS[0].model_copy(update={
         "incident_id": "INC-NEW123", "alert": alert.alert, "logs": alert.logs,
         "root_cause": "Missing font bundle", "failed_fix": "Retrying the export did nothing.",
-        "source": "review", "similarity": 0.91,
+        "source": "review", "similarity": 0.91, "cause_signature": ["font bundle"],
     })
 
 

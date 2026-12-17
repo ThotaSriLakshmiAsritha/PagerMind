@@ -8,6 +8,11 @@ Title = Annotated[
 CauseKey = Annotated[
     str, StringConstraints(strip_whitespace=True, pattern=r"^[a-z0-9_]{3,60}$")
 ]
+# A log pattern that confirmed the root cause: words that must all appear in
+# one normalized log line (case-insensitive, substrings, any order).
+Signature = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=3, max_length=80)
+]
 Note = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=4, max_length=500)
 ]
@@ -33,6 +38,8 @@ class Resolution(Alert):
     outcome: Literal["resolved"] = "resolved"
     cause_key: CauseKey | None = None
     supersedes: str | None = Field(default=None, pattern=r"^INC-[A-Z0-9]{3,12}$")
+    # None: use the suggested signature. []: no signature (memory can never confirm).
+    cause_signature: list[Signature] | None = Field(default=None, max_length=5)
 
 
 class Incident(Alert):
@@ -46,6 +53,7 @@ class Incident(Alert):
     service: Literal["payment-service"] = "payment-service"
     cause_key: str | None = None
     supersedes: str | None = None
+    cause_signature: list[str] = []
     # Set from Hindsight recall scores; never stored.
     similarity: float | None = None
 
@@ -70,8 +78,10 @@ class Result(BaseModel):
     escalation: bool
     approval_required: Literal[True] = True
     evidence_tier: Literal[
-        "generic", "verified_repeat", "similar_precedent", "novel", "conflict"
+        "generic", "verified_repeat", "similar_precedent", "unconfirmed", "novel", "conflict"
     ] = "generic"
+    # The cause_signature pattern found in the current logs, if any.
+    confirmed_by: str | None = None
     families: list[str] = []
     failed_fix_warnings: list[str] = []
     warnings: list[str] = []
@@ -99,6 +109,8 @@ class PostMortemDraft(Alert):
     detection_gap_minutes: float
     prevention_actions: list[str]
     generated_by: Literal["groq", "rules"]
+    # Suggested log pattern that confirms the cause; the reviewer can edit it.
+    cause_signature: list[str] = []
     status: Literal["pending", "approved", "edited", "rejected"] = "pending"
     retained_incident_id: str | None = None
     created_at: str
@@ -111,6 +123,8 @@ class CurateDraftRequest(BaseModel):
     failed_fix: Note | None = None
     cause_key: CauseKey | None = None
     supersedes: str | None = Field(default=None, pattern=r"^INC-[A-Z0-9]{3,12}$")
+    # None: use the suggested signature. []: no signature (memory can never confirm).
+    cause_signature: list[Signature] | None = Field(default=None, max_length=5)
 
 
 class MentalModelPattern(BaseModel):

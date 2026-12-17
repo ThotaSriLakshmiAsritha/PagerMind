@@ -32,6 +32,7 @@ def denominator_notes(cases: list[dict]) -> dict[str, str]:
         "top_cause": answer.strip(),
         "recall_at_3": recall.strip(),
         "family": family.strip(),
+        "escalated_right_candidate": answer.strip(),
         "escalation": every,
         "confident_wrong": every,
     }

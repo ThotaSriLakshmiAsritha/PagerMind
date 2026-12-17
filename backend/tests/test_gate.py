@@ -37,7 +37,7 @@ def test_contradicting_family_needs_strong_score(sim, expect):
 
 
 def test_no_family_alert_accepts_weak_score():
-    r = mem("Checkout hanging", "requests waiting on postgres sockets", [scored(POOL_SEED, 0.55)])
+    r = mem("Checkout hanging", "requests waiting on postgres connections held by settlement jobs", [scored(POOL_SEED, 0.55)])
     assert r.evidence and not r.escalation
 
 

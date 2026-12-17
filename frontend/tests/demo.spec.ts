@@ -245,3 +245,23 @@ test("unverified guesses render separately and keep escalation", async ({ page }
   await expect(box).toContainText("Internal DNS record missing");
   await expect(page.locator("article").last()).toContainText("human escalation required");
 });
+
+test("same symptoms without the cause signature stay unconfirmed and escalate", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Write my own" }).click();
+  await page.getByPlaceholder("Fictional alert title").fill("Checkout DB pool exhausted");
+  await page
+    .getByLabel("Synthetic log excerpt")
+    .fill("db_pool acquire timeout active 50/50 worker settlement checkout 503\nnightly analytics query holds 45 connections");
+  await page.getByRole("button", { name: "Run comparison" }).click();
+  const memory = page.locator("article").last();
+  await expect(memory.locator(".tier.unconfirmed")).toHaveText("Similar past incident: not confirmed");
+  await expect(memory).toContainText("cause signature is not in these logs");
+  await expect(memory).toContainText("look for 'settlement lease'");
+  await expect(memory).toContainText("human escalation required");
+  // The demo preset carries the confirming line, so memory answers.
+  await page.goto("/");
+  await page.locator("#preset").selectOption({ label: "Checkout latency spike" });
+  await page.getByRole("button", { name: "Run comparison" }).click();
+  await expect(page.locator("article").last().locator(".confirmed")).toContainText("settlement");
+});

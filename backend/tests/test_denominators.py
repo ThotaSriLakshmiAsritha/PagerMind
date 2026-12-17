@@ -13,6 +13,8 @@ def test_notes_match_the_scored_totals_of_every_saved_run():
             continue
         notes = denominator_notes(run["cases"])
         for metric, note in notes.items():
+            if metric not in run["systems"]["hindsight"]:
+                continue
             total = run["systems"]["hindsight"][metric]["total"]
             assert note.startswith(f"{total}/{len(run['cases'])}:"), (path.name, metric, note)
 

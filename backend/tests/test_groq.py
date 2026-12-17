@@ -157,7 +157,9 @@ def test_rule_escalations_skip_generation(rig):
 def test_failed_provider_pauses_evaluation(rig):
     _, requests, replies = rig
     replies.extend([503, 503])
-    rows = client.get("/api/evaluation").json()["cases"]
+    assert all(r["hindsight"]["engine"] != "groq" for r in client.get("/api/evaluation").json()["cases"])
+    assert not requests  # UI evaluations are rules-only by default
+    rows = client.get("/api/evaluation?groq=true").json()["cases"]
     assert len(requests) == 2
     assert rows[2]["hindsight"]["engine"] == "fallback"
     novel = next(r for r in rows if r["alert"] == "Payment anomaly")
@@ -166,10 +168,14 @@ def test_failed_provider_pauses_evaluation(rig):
 
 def test_evaluation_invokes_both_modes_without_answers(rig):
     _, requests, _ = rig
-    rows = client.get("/api/evaluation").json()["cases"]
+    assert all(r["hindsight"]["engine"] != "groq" for r in client.get("/api/evaluation").json()["cases"])
+    assert not requests  # UI evaluations are rules-only by default
+    rows = client.get("/api/evaluation?groq=true").json()["cases"]
     assert requests
     assert all("expected" not in context(req) for req in requests)
-    assert rows[0]["hindsight"]["engine"] == rows[0]["no_memory"]["engine"] == "groq"
+    # Rows memory answers with confidence (the gateway repeat) go to Groq.
+    gateway = next(r for r in rows if r["alert"] == "Gateway requests throttled")
+    assert gateway["hindsight"]["engine"] == gateway["no_memory"]["engine"] == "groq"
 
 
 def test_missing_key_never_posts(rig, monkeypatch):

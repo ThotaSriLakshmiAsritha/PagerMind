@@ -119,9 +119,10 @@ def test_metrics(provider):
     systems = data["systems"]
     assert set(systems) == {"no_memory", "keyword_rag", "hindsight"}
     # Every memory system must beat no memory on exact causes and never be confidently wrong.
+    # (Offline matcher plus the cause-signature gate: only confirmed repeats answer.)
     assert systems["no_memory"]["top_cause"]["passed"] == 0
     for name in ("keyword_rag", "hindsight"):
-        assert systems[name]["top_cause"]["passed"] >= 10
+        assert systems[name]["top_cause"]["passed"] >= 5
         assert systems[name]["confident_wrong"]["passed"] == 0
     assert data["bank_id"].startswith("pm-eval-")
     assert wilson(0, 0) is None and wilson(5, 5)[1] == 100
@@ -182,5 +183,36 @@ def test_superseded_record_is_ignored():
 
     old = SEEDS[0].model_copy(update={"root_cause": "Old wrong cause"})
     new = SEEDS[1].model_copy(update={"incident_id": "INC-NEW999", "supersedes": old.incident_id, "source": "review"})
-    r = diagnose(Alert(alert="Checkout slow", logs="db_pool acquire timeout settlement"), [old, new])
+    r = diagnose(Alert(alert="Checkout slow", logs="db_pool acquire timeout, settlement worker holds idle connections"), [old, new])
     assert [e.incident_id for e in r.evidence] == ["INC-NEW999"] and not r.escalation
+
+
+def test_cause_signature_gate():
+    from backend.app.models import Alert
+    from backend.app.service import diagnose
+
+    pool = SEEDS[0].model_copy(update={"similarity": 0.8})
+    # Same symptom, cause evidence absent: shown as not confirmed, escalated, with the confirming check.
+    same_symptom = diagnose(Alert(alert="Checkout slow", logs="db_pool acquire timeout active 50/50\nslow analytics query holds 45 connections"), [pool])
+    assert same_symptom.escalation and same_symptom.evidence_tier == "unconfirmed"
+    assert same_symptom.hypotheses[0] == pool.root_cause and same_symptom.confirmed_by is None
+    assert "settlement lease" in same_symptom.next_steps[0]
+    # Words of the pattern in different lines do not confirm.
+    split = diagnose(Alert(alert="Checkout slow", logs="db_pool acquire timeout settlement\nleases look fine"), [pool])
+    assert split.escalation
+    # The pattern in one line confirms, after normalization (timestamps, case).
+    hit = diagnose(Alert(alert="Checkout slow", logs="2026-12-20T03:11:42Z WARN Settlement worker kept 40 LEASES open\ndb_pool acquire timeout"), [pool])
+    assert not hit.escalation and hit.confirmed_by == "settlement lease" and hit.evidence_tier == "verified_repeat"
+
+
+def test_suggested_signature_and_reviewer_override(provider):
+    from backend.app.service import suggest_signature
+
+    assert suggest_signature("Missing font bundle in the receipt renderer", "receipt renderer waiting for font bundle") == ["font bundle receipt"]
+    body = dict(sample, approved=True, root_cause="Settlement worker holds idle connections",
+                resolution="Released idle settlement leases.", cause_signature=["settlement idle"])
+    assert client.post("/api/resolutions", json=body).status_code == 200
+    body["cause_signature"] = ["x" * 81]
+    assert client.post("/api/resolutions", json=body).status_code == 422
+    suggested = client.post("/api/signature/suggest", json={"root_cause": "Missing font bundle", "logs": "font bundle missing"}).json()
+    assert suggested == {"cause_signature": ["font bundle"]}

@@ -17,8 +17,24 @@ export function Review({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [approved, setApproved] = useState(false);
+  const [signature, setSignature] = useState("");
+  const [sigTouched, setSigTouched] = useState(false);
+  async function suggest(root_cause: string) {
+    if (sigTouched || root_cause.trim().length < 3) return;
+    try {
+      const s = await api<{ cause_signature: string[] }>("signature/suggest", {
+        root_cause,
+        logs: input.logs,
+      });
+      setSignature(s.cause_signature.join("\n"));
+    } catch {
+      /* the reviewer can still type one */
+    }
+  }
   useEffect(() => {
     dialog.current?.showModal();
+    if (draft?.root_cause) suggest(draft.root_cause);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <dialog
@@ -37,6 +53,10 @@ export function Review({
               failed_fix: fields.failed_fix || null,
               cause_key: fields.cause_key || null,
               supersedes: fields.supersedes || null,
+              cause_signature: signature
+                .split("\n")
+                .map((l) => l.trim())
+                .filter(Boolean),
               approved,
             });
             done(result.incident_id);
@@ -72,7 +92,26 @@ export function Review({
             required
             minLength={3}
             maxLength={140}
+            onBlur={(e) => suggest(e.currentTarget.value)}
           />
+        </label>
+        <label>
+          Cause signature (log pattern that confirmed this cause, one per line)
+          <textarea
+            aria-label="Cause signature"
+            value={signature}
+            rows={2}
+            placeholder="e.g. settlement lease"
+            onChange={(e) => {
+              setSigTouched(true);
+              setSignature(e.target.value);
+            }}
+          />
+          <small>
+            Next time, memory answers with confidence only if every word of a
+            pattern appears in one log line. Leave empty and it will never
+            confirm.
+          </small>
         </label>
         <label>
           Cause key (optional, groups reworded causes)

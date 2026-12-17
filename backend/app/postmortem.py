@@ -13,6 +13,7 @@ import httpx2
 from pydantic import BaseModel, ConfigDict, Field
 
 from .groq_adapter import ENDPOINT, MODEL
+from .service import suggest_signature
 from .models import CurateDraftRequest, PostMortemDraft, ResolveIncidentRequest
 
 log = logging.getLogger("pagermind.postmortem")
@@ -187,6 +188,7 @@ async def synthesize_postmortem(
         detection_gap_minutes=req.detection_gap_minutes,
         prevention_actions=output.prevention_actions,
         generated_by=generated_by,
+        cause_signature=suggest_signature(root_cause, req.logs),
         status="pending",
         created_at=datetime.now(UTC).isoformat(timespec="seconds"),
     )
@@ -268,6 +270,9 @@ class ReviewQueue:
                     edited = True
                 if edits.failed_fix is not None and edits.failed_fix != item.failed_fix:
                     updates["failed_fix"] = edits.failed_fix or None
+                    edited = True
+                if edits.cause_signature is not None and edits.cause_signature != item.cause_signature:
+                    updates["cause_signature"] = edits.cause_signature
                     edited = True
                 if edits.cause_key or edits.supersedes:
                     edited = True

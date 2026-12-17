@@ -152,6 +152,17 @@ export function Report({
               {w}
             </small>
           ))}
+          {memory && result.confirmed_by && (
+            <small className="confirmed">
+              Cause confirmed in these logs · <code>{result.confirmed_by}</code>
+            </small>
+          )}
+          {memory && result.evidence_tier === "unconfirmed" && (
+            <p className="unconfirmed" role="note">
+              Same symptoms as {result.evidence[0]?.incident_id}, but its cause
+              signature is not in these logs. Shown as a candidate only.
+            </p>
+          )}
           {result.log_signal && (
             <small>
               Log signal · <code>{result.log_signal}</code>

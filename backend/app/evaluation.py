@@ -18,7 +18,7 @@ from .eval_dataset import CURVE, EVAL_SEEDS, case_set
 from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
 from .models import Alert, Incident, Result
-from .service import diagnose, terms
+from .service import diagnose, suggest_signature, terms
 from .text import normalize_log_template
 
 SYSTEMS = ("no_memory", "keyword_rag", "hindsight")
@@ -108,6 +108,11 @@ def summarize(rows: list[dict]) -> dict:
         "family": ratio([r["family_ok"] for r in rows]),
         "escalation": ratio([r["escalated"] == (r["_expected"] is None) for r in rows]),
         "confident_wrong": ratio([r["outcome"] == "confident_wrong" for r in rows]),
+        # The cost of the cause-signature gate: escalated, but memory still
+        # showed the right past cause as an unconfirmed candidate.
+        "escalated_right_candidate": ratio(
+            [r["escalated"] and r["top"] == r["_expected"] for r in with_answer]
+        ),
         "latency_ms": {
             "p50": round(median(times), 1) if times else None,
             "p95": round(times[min(len(times) - 1, int(len(times) * 0.95))], 1) if times else None,
@@ -135,7 +140,8 @@ async def _drop(memory):
 
 
 async def evaluate(memory_factory=None, triage: GroqTriage | None = None, set_name: str = "main"):
-    """set_name: "main" (thresholds were tuned on it) or "heldout" (never tuned on)."""
+    """set_name: "main" (thresholds were tuned on it), "heldout" (never tuned on) or
+    "lookalikes_v2" (written before the cause-signature fix, the test of that fix)."""
     cases = case_set(set_name)
     memory_factory = memory_factory or Memory
     triage = triage or GroqTriage()
@@ -234,6 +240,8 @@ async def evaluate_learning_curve(memory_factory=None):
                 root_cause=sc.expected_cause,
                 resolution=sc.resolution,
                 failed_fix=sc.failed_fix,
+                # The reviewer accepts the suggested signature unedited.
+                cause_signature=suggest_signature(sc.expected_cause, sc.logs),
                 source="review",
                 date=time.strftime("%Y-%m-%d"),
             )

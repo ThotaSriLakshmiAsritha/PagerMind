@@ -128,6 +128,47 @@ def evidence_check(record: Incident) -> str:
     return f"{action} ({record.incident_id})."
 
 
+# --- cause signatures ------------------------------------------------------
+# Similar symptoms are not the same cause. A recalled incident may answer with
+# confidence only when the log pattern that confirmed its cause is present now.
+
+def _words(pattern: str) -> list[str]:
+    return normalize_log_template(pattern).lower().replace("_", " ").split()
+
+
+def signature_hit(record: Incident, logs: str) -> str | None:
+    """The first cause_signature pattern whose words all appear in one log line."""
+    lines = [normalize_log_template(l).lower().replace("_", " ") for l in logs.splitlines()]
+    for pattern in record.cause_signature:
+        words = _words(pattern)
+        if words and any(all(w in line for w in words) for line in lines):
+            return pattern
+    return None
+
+
+_SYMPTOM_WORDS = set().union(*(f["strong"] for f in FAMILIES.values()))
+
+
+def suggest_signature(root_cause: str, logs: str) -> list[str]:
+    """A starting point for the reviewer: the root-cause words that co-occur in
+    one log line, minus words that only name the symptom. Editable at approval."""
+    cause = [w for w in re.findall(r"[a-z0-9_]{3,}", root_cause.lower()) if w in terms(root_cause)]
+    best: list[str] = []
+    for line in logs.splitlines():
+        words = terms(line)
+        shared = [w for w in dict.fromkeys(cause) if w in words and w not in _SYMPTOM_WORDS]
+        if len(shared) > len(best):
+            best = shared
+    return [" ".join(best[:3])] if best else []
+
+
+def confirm_check(record: Incident) -> str:
+    if record.cause_signature:
+        quoted = " or ".join(f"'{p}'" for p in record.cause_signature[:2])
+        return f"Confirm or rule out {record.incident_id}: look for {quoted} in the logs or a fresh trace."
+    return f"Confirm or rule out {record.incident_id}: {record.incident_id} has no recorded cause signature, compare its trace by hand."
+
+
 def matches(alert: Alert, words: set[str], families: list[str], record: Incident) -> bool:
     if normalize_log_template(record.alert + " " + record.logs).lower() == normalize_log_template(
         alert.alert + " " + alert.logs
@@ -182,6 +223,14 @@ def diagnose(alert: Alert, records: list[Incident] | None = None) -> Result:
         covered = {f for r in evidence for f in alert_families(terms(r.alert + " " + r.logs))}
         conflict = conflict or len(ranked) > 1 or not set(families) <= covered
 
+    # Cause-signature gate: the top cause must be confirmed by the current logs.
+    confirmed_by = None
+    unconfirmed = False
+    if evidence and not conflict and ranked:
+        backing = [r for r in evidence if cause_key(r) == ranked[0][0]]
+        confirmed_by = next((hit for r in backing if (hit := signature_hit(r, alert.logs))), None)
+        unconfirmed = confirmed_by is None
+
     warnings = []
     if evidence:
         causes = list(dict.fromkeys([label[k] for k, _ in ranked] + causes))[:3]
@@ -189,6 +238,12 @@ def diagnose(alert: Alert, records: list[Incident] | None = None) -> Result:
             steps = [
                 "Compare the conflicting reports with a fresh trace.",
                 "Escalate to the service owner.",
+            ]
+        elif unconfirmed:
+            top_record = next(r for r in evidence if cause_key(r) == ranked[0][0])
+            steps = [
+                confirm_check(top_record),
+                "Similar past incident not confirmed by the current logs. Escalate for human review.",
             ]
         else:
             steps = [evidence_check(evidence[0]), steps[0]]
@@ -206,12 +261,15 @@ def diagnose(alert: Alert, records: list[Incident] | None = None) -> Result:
     escalate = (
         not causes
         or conflict
+        or unconfirmed
         or (not evidence and len(families) > 1)
         or (records is not None and not evidence)
     )
     if escalate and causes and not conflict and not evidence and len(families) == 1:
         steps = [steps[0], "No matching precedent. Escalate for human review."]
-    if escalate:
+    if unconfirmed and not conflict:
+        tier = "unconfirmed"
+    elif escalate:
         tier = "novel" if not evidence else "conflict"
     else:
         tier = (
@@ -225,6 +283,7 @@ def diagnose(alert: Alert, records: list[Incident] | None = None) -> Result:
         next_steps=steps,
         escalation=escalate,
         uncertainty="High" if escalate or not evidence else "Moderate",
+        confirmed_by=confirmed_by,
         evidence_tier=tier,
         families=families,
         failed_fix_warnings=list(dict.fromkeys(warnings)),

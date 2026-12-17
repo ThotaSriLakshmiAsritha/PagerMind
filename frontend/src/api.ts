@@ -9,6 +9,7 @@ export type Incident = AlertInput & {
   source: string;
   cause_key?: string | null;
   supersedes?: string | null;
+  cause_signature?: string[];
   similarity?: number | null;
 };
 export type Origin = {
@@ -23,6 +24,7 @@ export function originLabel(result: Origin) {
 }
 export type Result = Origin & {
   log_signal: string | null;
+  confirmed_by?: string | null;
   reflect_summary?: string | null;
   hypotheses: string[];
   next_steps: string[];
@@ -32,6 +34,7 @@ export type Result = Origin & {
     | "generic"
     | "verified_repeat"
     | "similar_precedent"
+    | "unconfirmed"
     | "novel"
     | "conflict";
   families: string[];
@@ -49,6 +52,7 @@ export const tierLabel: Record<Result["evidence_tier"], string> = {
   generic: "Generic · no memory",
   verified_repeat: "Verified repeat",
   similar_precedent: "Similar precedent",
+  unconfirmed: "Similar past incident: not confirmed",
   novel: "Novel · escalated",
   conflict: "Conflicting history · escalated",
 };
@@ -65,6 +69,7 @@ export type Health = {
 };
 export type PostMortemDraft = AlertInput & {
   draft_id: string;
+  cause_signature?: string[];
   service: string;
   summary: string;
   root_cause: string;
@@ -125,6 +130,7 @@ export type SystemSummary = {
   family: Ratio;
   escalation: Ratio;
   confident_wrong: Ratio;
+  escalated_right_candidate?: Ratio;
   latency_ms: { p50: number | null; p95: number | null };
 };
 export type Measurement = Origin & {
@@ -136,7 +142,7 @@ export type Measurement = Origin & {
   ms: number;
 };
 export type Evaluation = {
-  set: "main" | "heldout";
+  set: "main" | "heldout" | "lookalikes_v2";
   bank_id: string | null;
   error: string | null;
   kinds: Record<string, number>;

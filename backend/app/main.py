@@ -8,7 +8,7 @@ from typing import Literal
 from hashlib import sha256
 
 from fastapi import FastAPI, Header, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from fastapi.responses import StreamingResponse
 
 from . import band_adapter
@@ -26,7 +26,7 @@ from .models import (
     ResolveIncidentRequest,
 )
 from .postmortem import ReviewQueue, synthesize_postmortem
-from .service import compare, memory_diff
+from .service import compare, memory_diff, suggest_signature
 from .simulator import alert_stream, emit_alert
 from .text import normalize_log_template
 from .synthetic_data import ALERTS
@@ -90,8 +90,12 @@ def _incident_from_fields(
     failed_fix: str | None,
     cause_key: str | None = None,
     supersedes: str | None = None,
+    cause_signature: list[str] | None = None,
 ) -> Incident:
+    if cause_signature is None:
+        cause_signature = suggest_signature(root_cause, logs)
     return Incident(
+        cause_signature=cause_signature,
         alert=alert,
         logs=logs,
         root_cause=root_cause,
@@ -146,6 +150,17 @@ async def analyze(request: Analysis):
         request, memory, GroqTriage(), baseline_only=request.mode == "baseline"
     )
     return {"baseline": baseline, "memory": recalled, "error": error}
+
+
+class SignatureRequest(BaseModel):
+    root_cause: str = Field(max_length=140)
+    logs: str = Field(max_length=1500)
+
+
+@app.post("/api/signature/suggest")
+def signature_suggest(request: SignatureRequest):
+    """Prefill for the reviewer: a log pattern that would confirm this cause next time."""
+    return {"cause_signature": suggest_signature(request.root_cause, request.logs)}
 
 
 @app.post("/api/memory/diff")
@@ -222,6 +237,11 @@ async def approve_memory(draft_id: str, edits: CurateDraftRequest | None = None)
         failed_fix=failed_fix,
         cause_key=edits.cause_key if edits else None,
         supersedes=edits.supersedes if edits else None,
+        cause_signature=(
+            edits.cause_signature
+            if edits and edits.cause_signature is not None
+            else draft.cause_signature or None
+        ),
     )
     try:
         await memory.retain(record)
@@ -276,8 +296,13 @@ async def trigger_reflection():
 
 
 @app.get("/api/evaluation")
-async def evaluation(set: Literal["main", "heldout"] = "main"):
-    return await evaluate(set_name=set)
+async def evaluation(set: Literal["main", "heldout", "lookalikes_v2"] = "main", groq: bool = False):
+    """Rules-only unless groq=true: one UI click would otherwise spend about half
+    of the free tier's 100 requests a day. Groq runs: backend/run_eval.py."""
+    triage = GroqTriage()
+    if not groq:
+        triage._disabled = "Groq off for UI evaluations (saves the daily quota)"
+    return await evaluate(set_name=set, triage=triage)
 
 
 @app.get("/api/evaluation/learning-curve")
