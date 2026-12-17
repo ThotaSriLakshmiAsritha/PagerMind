@@ -88,6 +88,22 @@ def paired_table(rules, groq):
     return "\n".join(out)
 
 
+def before_after(before, after, metrics):
+    """Hindsight-style compact table: each system, before -> after."""
+    out = ["| Metric | " + " | ".join(l for _, l in SYSTEMS) + " |", "|---|---:|---:|---:|"]
+    for key, label in metrics:
+        cells = []
+        for s, _ in SYSTEMS:
+            b, a = before["systems"][s][key], after["systems"][s][key]
+            if isinstance(b, dict):
+                b, a = f'{b["passed"]}/{b["total"]}', f'{a["passed"]}/{a["total"]}'
+            else:
+                b, a = f'{b}/{before["systems"][s]["total"]}', f'{a}/{after["systems"][s]["total"]}'
+            cells.append(f"{b} → {a}")
+        out.append(f"| {label} | " + " | ".join(cells) + " |")
+    return "\n".join(out)
+
+
 def case_table(run):
     out = ["| Case | Kind | " + " | ".join(l for _, l in SYSTEMS) + " |", "|---|---|---|---|---|"]
     for c in run["cases"]:
@@ -122,6 +138,12 @@ def _parts():
     if (RUNS / "main-after-fix-2026-12-17.json").exists():
         parts["main_after_fix"] = set_table(load("main-after-fix-2026-12-17.json"))
         parts["curve_after_fix"] = curve_table(load("curve-after-fix-2026-12-17.json"))
+    if (RUNS / "main-sigmatch-2026-12-17.json").exists():
+        mf, ms = load("main-after-fix-2026-12-17.json"), load("main-sigmatch-2026-12-17.json")
+        cf, cs = load("curve-after-fix-2026-12-17.json"), load("curve-sigmatch-2026-12-17.json")
+        parts["main_sigmatch_ba"] = before_after(mf, ms, [m for m in METRICS if m[0] != "escalated_right_candidate"])
+        parts["curve_sigmatch_ba"] = before_after(cf, cs, [("right", "Right (correct + right escalations)"), ("correct", "Correct"),
+                                                          ("abstained", "Missed"), ("confident_wrong", "Confidently wrong")])
     if (RUNS / "main-groq-2026-12-17.json").exists() and (RUNS / "main-groq-2026-12-17.json").stat().st_size:
         parts["main_paired"] = paired_table(main, load("main-groq-2026-12-17.json"))
     if (RUNS / "lookalikes_v2-2026-12-17.json").exists():

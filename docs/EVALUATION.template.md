@@ -97,6 +97,20 @@ After the fix (each retained record gets the suggested cause signature, as if th
 
 Before the fix, the two-case gap between keyword RAG and Hindsight (18/20 vs 20/20) is not statistically significant. After the fix Hindsight is 17/20 and keyword RAG 15/20; neither was ever confidently wrong in the sequence.
 
+## 3b. Token-level signature matching (tuned on the main set only)
+
+A signature pattern now matches when its key tokens appear in one normalized log line: timestamps and IDs removed, numbers dropped except 4xx/5xx status codes, stopwords ignored in the pattern ("no" and "not" are kept), simple stemming (leases/lease, retries/retry, expired/expire). Before (`main-after-fix`, `curve-after-fix`) → after (`main-sigmatch-2026-12-17.json`, `curve-sigmatch-2026-12-17.json`), rules-only:
+
+Main set:
+
+{{main_sigmatch_ba}}
+
+20-incident curve:
+
+{{curve_sigmatch_ba}}
+
+**No change on either set.** The main-set repeats that escalate do not contain the confirming words in any form (for example "acquire failed at settlement worker db_pool active 48/48" says nothing about leases or held connections), so a looser *matcher* cannot confirm them without also matching the adversarial look-alikes; only better *signatures* or richer logs can. The held-out and v2 sets were not re-run under the new matcher, so their after-fix numbers are from the earlier substring matcher.
+
 ## 4. The look-alike fix and its test (look-alike set v2)
 
 **The fix (`cause_signature`).** Every incident carries one or more log patterns that confirmed its root cause. A pattern matches when all its words appear in one normalized log line (timestamps and IDs stripped, case ignored). Memory may give a confident, non-escalated answer only if a record behind the top cause has a matching pattern in the current logs. Otherwise the answer is shown as **"Similar past incident: not confirmed"**: the past cause stays as a candidate, the first step is the check that would confirm it, and escalation stays on. The reviewer edits the signature at approval (prefilled by a suggestion). The seeds were backfilled by hand from each seed's root cause and resolution:

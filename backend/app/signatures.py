@@ -5,16 +5,45 @@ from .models import Incident, Result
 from .text import normalize_log_template
 
 
-def _words(pattern: str) -> list[str]:
-    return normalize_log_template(pattern).lower().replace("_", " ").split()
+import re
+
+# Words that never carry a cause. "no" and "not" are kept on purpose: "no backoff"
+# means something different from "backoff".
+STOPWORDS = {"a", "an", "the", "of", "in", "on", "at", "to", "for", "by", "with", "and", "or",
+             "is", "are", "was", "were", "be", "it", "its", "this", "that", "from", "as"}
+_TOKEN = re.compile(r"[a-z0-9]+")
+
+
+def _stem(word: str) -> str:
+    """Tiny suffix stripper: leases/lease, retries/retry, expired/expire, connections/connection."""
+    for suffix, repl in (("ies", "y"), ("ing", ""), ("ed", ""), ("es", ""), ("s", "")):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            word = word[: -len(suffix)] + repl
+            break
+    return word[:-1] if word.endswith("e") and len(word) > 4 else word
+
+
+def _tokens(text: str) -> set[str]:
+    """Key tokens of one line: timestamps and IDs removed (normalize_log_template),
+    numbers dropped except 4xx/5xx status codes, everything stemmed."""
+    out = set()
+    for tok in _TOKEN.findall(normalize_log_template(text).lower().replace("_", " ")):
+        if tok.isdigit() and not re.fullmatch(r"[45]\d\d", tok):
+            continue
+        out.add(_stem(tok))
+    return out
+
+
+def _key_tokens(pattern: str) -> set[str]:
+    return {t for t in _tokens(pattern) if t not in {_stem(w) for w in STOPWORDS}}
 
 
 def signature_hit(record: Incident, logs: str) -> str | None:
-    """The first cause_signature pattern whose words all appear in one log line."""
-    lines = [normalize_log_template(l).lower().replace("_", " ") for l in logs.splitlines()]
+    """The first cause_signature pattern whose key tokens all appear in one log line."""
+    lines = [_tokens(line) for line in logs.splitlines()]
     for pattern in record.cause_signature:
-        words = _words(pattern)
-        if words and any(all(w in line for w in words) for line in lines):
+        keys = _key_tokens(pattern)
+        if keys and any(keys <= line for line in lines):
             return pattern
     return None
 
