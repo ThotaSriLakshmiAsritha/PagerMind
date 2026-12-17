@@ -50,6 +50,60 @@ function cell(r: Ratio) {
   );
 }
 
+const curveSeries: [SystemName, string][] = [
+  ["hindsight", "Hindsight"],
+  ["keyword_rag", "Keyword RAG (BM25)"],
+  ["no_memory", "No memory"],
+];
+
+function CurveChart({ curve }: { curve: LearningCurveReport }) {
+  const W = 1000;
+  const H = 200;
+  const P = 40;
+  const n = curve.steps.length;
+  const x = (i: number) => P + (i * (W - 2 * P)) / Math.max(1, n - 1);
+  const y = (a: number) => H - P - (a / 100) * (H - 2 * P);
+  return (
+    <figure className="curveChart">
+      <svg
+        className="curveSvg"
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label="Cumulative share of right answers after each of the 20 incidents"
+      >
+        {[0, 50, 100].map((g) => (
+          <g key={g}>
+            <line className="gridLine" x1={P} x2={W - P} y1={y(g)} y2={y(g)} />
+            <text className="axisLabel" x={P - 6} y={y(g) + 3} textAnchor="end">
+              {g}%
+            </text>
+          </g>
+        ))}
+        {[1, n].map((i) => (
+          <text key={i} className="axisLabel" x={x(i - 1)} y={H - 10} textAnchor="middle">
+            #{i}
+          </text>
+        ))}
+        {curveSeries.map(([s]) => (
+          <polyline
+            key={s}
+            className={"series " + s}
+            points={curve.steps.map((st, i) => `${x(i)},${y(st[s].accuracy)}`).join(" ")}
+          />
+        ))}
+      </svg>
+      <figcaption className="legendRow">
+        {curveSeries.map(([s, label]) => (
+          <span key={s}>
+            <i className={"swatch " + s} />
+            {label}
+          </span>
+        ))}
+      </figcaption>
+    </figure>
+  );
+}
+
 function Curve({ curve }: { curve: LearningCurveReport }) {
   return (
     <div className="curveWrap">
@@ -71,6 +125,7 @@ function Curve({ curve }: { curve: LearningCurveReport }) {
           </div>
         ))}
       </div>
+      <CurveChart curve={curve} />
       <table>
         <thead>
           <tr>
@@ -122,7 +177,7 @@ function SetReport({ report }: { report: Evaluation }) {
                 <tr>
                   <th>Metric ({total} cases)</th>
                   {systems.map((s) => (
-                    <th key={s}>{systemLabel[s]}</th>
+                    <th key={s} className={s === "hindsight" ? "sysMem" : ""}>{systemLabel[s]}</th>
                   ))}
                 </tr>
               </thead>
@@ -134,7 +189,13 @@ function SetReport({ report }: { report: Evaluation }) {
                       <small>{better} is better</small>
                     </td>
                     {systems.map((s) => (
-                      <td key={s}>
+                      <td
+                        key={s}
+                        className={
+                          (s === "hindsight" ? "sysMem " : "") +
+                          (key === "confident_wrong" && (report.systems![s][key]?.passed ?? 0) > 0 ? "bad" : "")
+                        }
+                      >
                         {report.systems![s][key as "top_cause"]
                           ? cell(report.systems![s][key as "top_cause"])
                           : "n/a"}
@@ -150,7 +211,17 @@ function SetReport({ report }: { report: Evaluation }) {
                     </td>
                     {systems.map((s) => {
                       const o = report.systems![s].outcomes;
-                      return <td key={s}>{o ? `${o[key]} / ${o.total}` : "n/a"}</td>;
+                      return (
+                        <td
+                          key={s}
+                          className={
+                            (s === "hindsight" ? "sysMem " : "") +
+                            (key === "confident_wrong" && o && o[key] > 0 ? "bad" : "")
+                          }
+                        >
+                          {o ? `${o[key]} / ${o.total}` : "n/a"}
+                        </td>
+                      );
                     })}
                   </tr>
                 ))}
