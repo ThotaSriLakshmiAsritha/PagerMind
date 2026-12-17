@@ -17,6 +17,6 @@ These are things only a person can do. Agents must not install Band Desktop, cre
 ## Demo morning
 
 1. Start Hindsight (`./local_memory.sh`), then re-seed: `.venv/bin/python -m backend.seed_memory`. Records approved before 2026-12-17 have no cause signature and will always show "not confirmed".
-2. Warm the Groq cache: `.venv/bin/python -m backend.warm_demo` (once Agent A's A4 has landed). Note how many Groq calls it printed; the free tier allows 100 a day.
+2. With the API running, warm the Groq cache: `.venv/bin/python -m backend.warm_demo`. It sends the 5 presets and 2 rewordings once and prints the Groq calls it spent (about 11 the first time, 0 on a second run while the server keeps running) and the requests left today. Restarting the API empties the cache.
 3. Do one practice approval and check the cause signature is prefilled, then re-seed again so the bank starts clean.
 4. Keep Evaluation-tab runs rules-only (the default). Never use `?groq=true` on demo day.

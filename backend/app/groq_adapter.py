@@ -215,6 +215,8 @@ class Breaker:
 
 
 BREAKER = Breaker()
+# Process-wide counters for /api/health and backend/warm_demo.py.
+STATS = {"replies": 0, "remaining_requests": None}
 # Temperature is zero, so identical requests get identical answers: cache them.
 # This keeps the demo deterministic and saves quota.
 _CACHE: dict[str, dict] = {}
@@ -298,6 +300,10 @@ class GroqTriage:
                     await asyncio.sleep(delay + 0.5)
                     continue
             self.calls += 1
+            STATS["replies"] += 1
+            remaining = response.headers.get("x-ratelimit-remaining-requests")
+            if remaining is not None and remaining.isdigit():
+                STATS["remaining_requests"] = int(remaining)
             response.raise_for_status()
             return response.json()
         raise AssertionError("unreachable")

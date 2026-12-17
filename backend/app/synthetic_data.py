@@ -28,6 +28,21 @@ ALERTS = [
     },
 ]
 
+# One-click rewordings shown in the UI (frontend/src/main.tsx REWORDINGS must match;
+# a test checks it).
+REWORDINGS = [
+    {
+        "label": "Reworded: DB pool (INC-097)",
+        "alert": "Card payments stuck behind nightly settlement",
+        "logs": "settlement batch keeps idle database connections open; checkout waits for a free connection",
+    },
+    {
+        "label": "Reworded: webhook lag (INC-081)",
+        "alert": "Merchant callbacks arriving late",
+        "logs": "callback events piling up, one consumer partition is not moving",
+    },
+]
+
 SEEDS = [
     Incident(
         incident_id="INC-104",

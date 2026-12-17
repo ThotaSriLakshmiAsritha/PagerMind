@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import os
 import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -11,7 +12,7 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from fastapi.responses import StreamingResponse
 
-from . import band_adapter
+from . import band_adapter, groq_adapter
 from .evaluation import evaluate, evaluate_learning_curve
 from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
@@ -141,7 +142,17 @@ async def health_status():
 
 @app.get("/api/health")
 async def health():
-    return await health_status()
+    status = await health_status()
+    return {
+        **status,
+        # Groq replies received by this server process, and the daily requests
+        # left as of the last reply (Groq's x-ratelimit-remaining-requests).
+        "groq": {
+            "key_set": bool(os.getenv("GROQ_API_KEY", "").strip()),
+            "replies": groq_adapter.STATS["replies"],
+            "remaining_requests": groq_adapter.STATS["remaining_requests"],
+        },
+    }
 
 
 @app.post("/api/analyze")
