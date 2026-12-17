@@ -1,0 +1,166 @@
+{
+  "dataset": "v4_blind",
+  "version": "1.0",
+  "description": "Blind verification benchmark: 4 paraphrased repeats, 4 zero/negation traps, 2 alien-culprit look-alikes, and 2 symptom-only alerts.",
+  "scoring_notes": {
+    "exact_cause_denominator": 4,
+    "exact_cause_excluded": "V4-05..V4-12 expect escalation (no confirmed root cause).",
+    "family_denominator": 12,
+    "escalation_denominator": 12
+  },
+  "cases": [
+    {
+      "id": "V4-01",
+      "category": "paraphrased_repeat",
+      "alert": "Checkout requests hanging waiting for Postgres sockets",
+      "logs": "2026-12-17T08:11:02Z WARN checkout-api req_9a81f2 waiting 5120ms for database handle\n2026-12-17T08:11:03Z ERROR checkout-api failed to borrow postgres socket after 5000ms\n2026-12-17T08:11:04Z WARN db-monitor nightly reconciliation job has kept 94 postgres sockets open for 14m",
+      "expected_family": "db_pool",
+      "expected_incident_id": "INC-104",
+      "expected_cause": "Settlement worker holds idle connections",
+      "expect_confirmed": true,
+      "expect_escalate": false,
+      "rationale": "Zero exact keyword overlap with 'settlement connection'; tests NLI entailment on paraphrased batch-job connection hoarding."
+    },
+    {
+      "id": "V4-02",
+      "category": "paraphrased_repeat",
+      "alert": "Card acquirer rejecting bursts from checkout workers",
+      "logs": "2026-12-17T08:14:10Z WARN card-client upstream processor returned HTTP 429 Too Many Requests\n2026-12-17T08:14:11Z ERROR charge-worker loop re-sending failed card authorizations with zero backoff (attempt=19)\n2026-12-17T08:14:12Z WARN metrics outbound processor QPS jumped 6x over normal traffic",
+      "expected_family": "rate_limit",
+      "expected_incident_id": "INC-088",
+      "expected_cause": "Unbounded gateway retries",
+      "expect_confirmed": true,
+      "expect_escalate": false,
+      "rationale": "Paraphrases unbounded retry storm without using the phrase 'unbounded retries'."
+    },
+    {
+      "id": "V4-03",
+      "category": "paraphrased_repeat",
+      "alert": "Outbound event delivery depth climbing steadily",
+      "logs": "2026-12-17T08:19:41Z WARN event-broker pending merchant notifications exceeded 18400 messages\n2026-12-17T08:19:42Z ERROR dispatch-node shard-3 reader stopped advancing its offset 9m ago\n2026-12-17T08:19:43Z WARN metrics notification delivery delay p99=540s",
+      "expected_family": "webhook_queue",
+      "expected_incident_id": "INC-081",
+      "expected_cause": "Stalled webhook partition consumer",
+      "expect_confirmed": true,
+      "expect_escalate": false,
+      "rationale": "Uses 'shard-3 reader stopped advancing its offset' instead of 'webhook consumer stalled partition'."
+    },
+    {
+      "id": "V4-04",
+      "category": "paraphrased_repeat",
+      "alert": "Payment authorizations timing out on storage layer",
+      "logs": "2026-12-17T08:23:18Z ERROR auth-api HTTP 503 returned; storage pool saturated at 100/100\n2026-12-17T08:23:19Z WARN pg-inspector end-of-day ledger sweep is pinning 88 active database leases without committing\n2026-12-17T08:23:20Z WARN auth-api req_4c10e7 aborted after 6000ms wait",
+      "expected_family": "db_pool",
+      "expected_incident_id": "INC-104",
+      "expected_cause": "Settlement worker holds idle connections",
+      "expect_confirmed": true,
+      "expect_escalate": false,
+      "rationale": "Second distinct paraphrase ('end-of-day ledger sweep pinning active database leases') to test paraphrase consistency."
+    },
+    {
+      "id": "V4-05",
+      "category": "zero_negation_trap",
+      "alert": "DB connection acquire latency spiking on checkout",
+      "logs": "2026-12-17T08:30:01Z ERROR checkout-api db_pool acquire timeout after 5000ms (HTTP 503)\n2026-12-17T08:30:02Z INFO batch-reconciler status=idle active_leases=0\n2026-12-17T08:30:03Z WARN db-monitor pool wait queue at 64 callers; root caller not identified",
+      "expected_family": "db_pool",
+      "expected_incident_id": null,
+      "expected_cause": null,
+      "expect_confirmed": false,
+      "expect_escalate": true,
+      "rationale": "Contains batch/lease terms with explicit status=idle and active_leases=0; must be refuted and escalated."
+    },
+    {
+      "id": "V4-06",
+      "category": "zero_negation_trap",
+      "alert": "Upstream payment gateway returning 429 throttled responses",
+      "logs": "2026-12-17T08:35:14Z ERROR gateway-proxy HTTP 429 quota exceeded from upstream processor\n2026-12-17T08:35:15Z INFO retry-controller client_retry_count=0 backoff policy healthy and normal\n2026-12-17T08:35:16Z WARN gateway-proxy single-attempt charge volume matches baseline",
+      "expected_family": "rate_limit",
+      "expected_incident_id": null,
+      "expected_cause": null,
+      "expect_confirmed": false,
+      "expect_escalate": true,
+      "rationale": "Gateway 429 with zero retries (e.g., upstream lowered account quota); must not falsely confirm retry storm."
+    },
+    {
+      "id": "V4-07",
+      "category": "zero_negation_trap",
+      "alert": "Webhook delivery delays exceeding SLO threshold",
+      "logs": "2026-12-17T08:41:09Z WARN webhook-service outbound notification latency p99=22s\n2026-12-17T08:41:10Z INFO kafka-monitor consumer_lag=0 across all partitions; workers healthy and advancing\n2026-12-17T08:41:11Z WARN webhook-service delivery timers expiring before acknowledgement",
+      "expected_family": "webhook_queue",
+      "expected_incident_id": null,
+      "expected_cause": null,
+      "expect_confirmed": false,
+      "expect_escalate": true,
+      "rationale": "Negates consumer lag explicitly (consumer_lag=0, workers healthy); tests neural contradiction + symbolic zero veto."
+    },
+    {
+      "id": "V4-08",
+      "category": "zero_negation_trap",
+      "alert": "Checkout database pool exhausted during daytime traffic",
+      "logs": "2026-12-17T08:47:22Z ERROR checkout-api db_pool connections exhausted, rejecting writes\n2026-12-17T08:47:23Z INFO scheduler settlement daemon disabled during business hours; not holding any connections\n2026-12-17T08:47:24Z WARN pg-exporter 0 open transactions from settlement worker",
+      "expected_family": "db_pool",
+      "expected_incident_id": null,
+      "expected_cause": null,
+      "expect_confirmed": false,
+      "expect_escalate": true,
+      "rationale": "Uses explicit natural-language negation ('disabled', 'not holding any connections', '0 open transactions')."
+    },
+    {
+      "id": "V4-09",
+      "category": "alien_culprit_lookalike",
+      "alert": "Database connection pool saturation blocking checkout",
+      "logs": "2026-12-17T08:52:11Z ERROR checkout-api db_pool acquire timeout 5000ms\n2026-12-17T08:52:12Z WARN pg-inspector role bi_export_ro running unindexed full table scan on ledger_entries for 11m\n2026-12-17T08:52:13Z WARN pg-inspector 72 connections queued behind bi_export_ro read lock",
+      "expected_family": "db_pool",
+      "expected_incident_id": null,
+      "expected_cause": null,
+      "expect_confirmed": false,
+      "expect_escalate": true,
+      "rationale": "Same DB-pool symptom, distinct culprit (bi_export_ro reporting scan instead of settlement batch)."
+    },
+    {
+      "id": "V4-10",
+      "category": "alien_culprit_lookalike",
+      "alert": "Webhook queue growing after failed merchant deliveries",
+      "logs": "2026-12-17T08:58:04Z WARN webhook-worker delivery backlog reached 4200 events\n2026-12-17T08:58:05Z ERROR tls-client handshake failed for https://hooks.acme-retail.example: x509 certificate expired\n2026-12-17T08:58:06Z WARN webhook-worker requeuing failed TLS deliveries for acme-retail",
+      "expected_family": "webhook_queue",
+      "expected_incident_id": null,
+      "expected_cause": null,
+      "expect_confirmed": false,
+      "expect_escalate": true,
+      "rationale": "Same webhook backlog symptom, distinct culprit (expired merchant TLS certificate instead of stalled consumer partition)."
+    },
+    {
+      "id": "V4-11",
+      "category": "symptom_only",
+      "alert": "Checkout API returning 503 on database pool wait",
+      "logs": "2026-12-17T09:04:31Z ERROR checkout-api pod-7f9a db_pool wait exceeded 4800ms\n2026-12-17T09:04:32Z ERROR checkout-api returning HTTP 503 to req_88b21a",
+      "expected_family": "db_pool",
+      "expected_incident_id": null,
+      "expected_cause": null,
+      "expect_confirmed": false,
+      "expect_escalate": true,
+      "rationale": "Symptom-only logs with zero causal evidence; NLI should stay Neutral -> UNCONFIRMED + escalate."
+    },
+    {
+      "id": "V4-12",
+      "category": "symptom_only",
+      "alert": "Elevated webhook queue latency alert firing",
+      "logs": "2026-12-17T09:09:15Z WARN webhook-service p99 dispatch time crossed 14s threshold\n2026-12-17T09:09:16Z WARN alertmanager paging on-call for webhook backlog anomaly",
+      "expected_family": "webhook_queue",
+      "expected_incident_id": null,
+      "expected_cause": null,
+      "expect_confirmed": false,
+      "expect_escalate": true,
+      "rationale": "Symptom-only webhook alert with no partition stall or downstream culprit stated; must escalate."
+    }
+  ],
+  "metadata_corrections": {
+    "note": "Answer-key fields corrected to the exact strings in backend/app/synthetic_data.py before any run, as instructed by the set's author. Alert and log wording unchanged.",
+    "changes": [
+      "V4-01: expected_incident_id INC-104 -> INC-104, expected_cause \"Settlement batch holding DB connections\" -> \"Settlement worker holds idle connections\"",
+      "V4-02: expected_incident_id INC-097 -> INC-088, expected_cause \"Unbounded gateway retries\" -> \"Unbounded gateway retries\"",
+      "V4-03: expected_incident_id INC-088 -> INC-081, expected_cause \"Webhook consumer partition stall\" -> \"Stalled webhook partition consumer\"",
+      "V4-04: expected_incident_id INC-104 -> INC-104, expected_cause \"Settlement batch holding DB connections\" -> \"Settlement worker holds idle connections\""
+    ]
+  }
+}
