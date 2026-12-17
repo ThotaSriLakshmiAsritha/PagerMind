@@ -16,6 +16,11 @@ from .text import instruction_like_lines, normalize_log_template
 # paraphrases 0.44-0.61, unrelated incidents <= 0.47.
 SIM_STRONG = 0.70
 SIM_WEAK = 0.50
+# Below SIM_WEAK a recalled incident still counts when its cause signature is in
+# today's logs: the logs name the cause, recall only had to find the record.
+# Set from one main-set miss ("Card processor refusing calls": 0.46, signature
+# "retry storm" present); see docs/ERROR_ANALYSIS.md.
+SIM_SIGNATURE_FLOOR = 0.40
 
 
 async def compare(
@@ -187,6 +192,10 @@ def matches(alert: Alert, words: set[str], families: list[str], record: Incident
         # A weak match counts only when no keyword family contradicts it.
         return record.similarity >= SIM_STRONG or (
             record.similarity >= SIM_WEAK and (same_family or not families)
+        ) or (
+            record.similarity >= SIM_SIGNATURE_FLOOR
+            and (same_family or not families)
+            and signature_hit(record, alert.logs) is not None
         )
     # Offline fallback (no Hindsight score): shared failure signal and >=2 shared terms.
     common = rec_words & words

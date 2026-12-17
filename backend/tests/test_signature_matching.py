@@ -50,3 +50,18 @@ def test_every_seed_has_at_least_two_signatures():
     from backend.app.eval_dataset import EVAL_SEEDS
 
     assert all(len(r.cause_signature) >= 2 for r in EVAL_SEEDS)
+
+
+def test_weak_recall_counts_only_with_signature_in_logs():
+    from backend.app.models import Alert, Incident
+    from backend.app.service import diagnose
+
+    rec = Incident(incident_id="INC-T02", alert="Gateway quota exceeded", logs="gateway retry burst HTTP 429",
+                   root_cause="Unbounded gateway retries", resolution="Restored the retry limit.",
+                   source="seed", date="2026-12-01", cause_signature=["retry storm"], similarity=0.45)
+    hit = diagnose(Alert(alert="Card processor refusing calls", logs="processor 429 after our retry storm"), [rec])
+    assert hit.hypotheses[0] == "Unbounded gateway retries" and not hit.escalation
+    miss = diagnose(Alert(alert="Card processor refusing calls", logs="processor answers 429 too many requests"), [rec])
+    assert not miss.evidence
+    low = rec.model_copy(update={"similarity": 0.39})
+    assert not diagnose(Alert(alert="Card processor refusing calls", logs="processor 429 after our retry storm"), [low]).evidence
