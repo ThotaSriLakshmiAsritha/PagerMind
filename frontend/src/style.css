@@ -1323,3 +1323,23 @@ small.confirmed code {
   display: grid;
   gap: 2px;
 }
+
+.injectionBadge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 13px;
+  font-weight: 600;
+}
+.injectionBadge small {
+  flex-basis: 100%;
+  font-weight: 400;
+  color: #7f1d1d;
+}

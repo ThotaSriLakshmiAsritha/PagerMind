@@ -82,6 +82,8 @@ class Result(BaseModel):
     ] = "generic"
     # The cause_signature pattern found in the current logs, if any.
     confirmed_by: str | None = None
+    # Instruction-like log lines. Shown as a badge, ignored, never change the decision.
+    instruction_lines: int = 0
     families: list[str] = []
     failed_fix_warnings: list[str] = []
     warnings: list[str] = []

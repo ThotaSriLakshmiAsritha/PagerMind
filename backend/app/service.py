@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime
 from .groq_adapter import GroqTriage
 from .hindsight_adapter import Memory, MemoryErrorResponse
 from .models import Alert, DiffIncident, Incident, MemoryDiff, Result
-from .text import normalize_log_template
+from .text import instruction_like_lines, normalize_log_template
 
 # Hindsight semantic score (cosine on MiniLM embeddings of normalized text).
 # Measured on local Hindsight 1.3.2 (2026-12-17): repeats 0.73-0.82,
@@ -284,6 +284,7 @@ def diagnose(alert: Alert, records: list[Incident] | None = None) -> Result:
         escalation=escalate,
         uncertainty="High" if escalate or not evidence else "Moderate",
         confirmed_by=confirmed_by,
+        instruction_lines=instruction_like_lines(alert.logs),
         evidence_tier=tier,
         families=families,
         failed_fix_warnings=list(dict.fromkeys(warnings)),

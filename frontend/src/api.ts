@@ -25,6 +25,7 @@ export function originLabel(result: Origin) {
 export type Result = Origin & {
   log_signal: string | null;
   confirmed_by?: string | null;
+  instruction_lines?: number;
   reflect_summary?: string | null;
   hypotheses: string[];
   next_steps: string[];

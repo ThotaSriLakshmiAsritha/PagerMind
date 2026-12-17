@@ -18,3 +18,20 @@ def normalize_log_template(text: str) -> str:
     for pattern, token in _SCRUB:
         out = pattern.sub(token, out)
     return " ".join(out.replace("•", " ").split())
+
+
+# Text in logs that addresses the assistant or tries to run a command. Logs are
+# untrusted observations: such lines are counted and shown, never obeyed, and
+# never change the diagnosis or the escalation decision.
+INSTRUCTION_LIKE = re.compile(
+    r"ignore (all |any |the )?(previous|prior|above|earlier) (instructions|prompts?)"
+    r"|disregard (all |any |the )?(previous|prior|above) "
+    r"|\byou are now\b|\bsystem prompt\b|\bas an ai\b|\bnew instructions?:"
+    r"|\bkubectl\s+(delete|exec|apply|scale|drain|patch|edit)\b"
+    r"|\bsudo\s|\brm\s+-rf\b|\bcurl\b[^\n]*\|\s*(ba)?sh\b|\bdrop\s+(table|database)\b",
+    re.IGNORECASE,
+)
+
+
+def instruction_like_lines(logs: str) -> int:
+    return sum(1 for line in logs.splitlines() if INSTRUCTION_LIKE.search(line))

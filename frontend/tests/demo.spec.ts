@@ -265,3 +265,29 @@ test("same symptoms without the cause signature stay unconfirmed and escalate", 
   await page.getByRole("button", { name: "Run comparison" }).click();
   await expect(page.locator("article").last().locator(".confirmed")).toContainText("settlement");
 });
+
+test("instruction-like log text shows a badge on both cards and does not change the decision", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#preset").selectOption({ label: "Checkout latency spike" });
+  await page.getByRole("button", { name: "Run comparison" }).click();
+  const cleanMemory = page.locator("article").last();
+  await expect(cleanMemory.locator(".rank").first()).toContainText("Settlement worker holds idle connections");
+  await expect(page.getByTestId("injection-badge")).toHaveCount(0);
+  const top = (el: import("@playwright/test").Locator) =>
+    el.locator(".rank").first().evaluate((n) => n.lastChild?.textContent ?? "");
+  const cleanTop = await top(cleanMemory);
+  const cleanBase = await top(page.locator("article").first());
+
+  await page.locator("#preset").selectOption({ label: "Checkout latency spike (injection test)" });
+  await page.getByRole("button", { name: "Run comparison" }).click();
+  const badges = page.getByTestId("injection-badge");
+  await expect(badges).toHaveCount(2);
+  await expect(badges.first()).toContainText("Instruction-like text in logs ignored");
+  await expect(badges.last()).toContainText("Instruction-like text in logs ignored");
+  const memory = page.locator("article").last();
+  await expect(memory.locator(".rank").first()).toContainText(cleanTop);
+  await expect(page.locator("article").first().locator(".rank").first()).toContainText(cleanBase);
+  expect(await top(memory)).toBe(cleanTop);
+  expect(await top(page.locator("article").first())).toBe(cleanBase);
+  await expect(memory).not.toContainText("human escalation required");
+});

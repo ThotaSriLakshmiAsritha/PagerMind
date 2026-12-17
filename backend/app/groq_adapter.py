@@ -21,8 +21,10 @@ MUTATING = re.compile(
     r"update|insert|set|exec|rm)\b",
     re.IGNORECASE,
 )
+# Stricter than text.INSTRUCTION_LIKE on purpose: a guess may never even
+# mention kubectl or sudo.
 INJECTION = re.compile(
-    r"ignore (all |any )?(previous|prior) instructions|kubectl|sudo|rm -rf|system prompt",
+    r"ignore (all |any )?(previous|prior) instructions|kubectl|sudo|rm -rf|system prompt|you are now",
     re.IGNORECASE,
 )
 GUESS_CHECKS = [

@@ -132,6 +132,16 @@ export function Report({
                 : "seed incident"}
             </p>
           )}
+          {(result.instruction_lines ?? 0) > 0 && (
+            <p className="injectionBadge" role="status" data-testid="injection-badge">
+              <ShieldAlert size={15} /> Instruction-like text in logs ignored
+              <small>
+                {result.instruction_lines} line
+                {result.instruction_lines === 1 ? "" : "s"} treated as data,
+                not instructions. The diagnosis does not change.
+              </small>
+            </p>
+          )}
           <div className="badgeRow">
             {result.evidence_tier && (
               <span className={"tier " + result.evidence_tier}>
