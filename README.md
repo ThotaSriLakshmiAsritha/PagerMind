@@ -99,6 +99,10 @@ Open **Try learning demo** in Investigation. Run the fictional receipt alert. Re
 
 The timeline shows recent records from the bank recall query. Open a card to inspect the symptoms and historical actions. **Load this alert** places the original alert and logs into the custom form for a manual comparison. That demonstrates a recurrence of a known alert. The guided demo demonstrates retaining a new one.
 
+## Optional NLI verifier (experimental)
+
+`PAGERMIND_VERIFIER_MODE=nli` replaces the cause-signature matcher with a line-level NLI check (default `lexical`, unchanged). Download the pinned model once (about 87 MB, needs network once): `.venv/bin/python -m backend.fetch_nli_model`. It goes to `.cache/nli/<revision>/` (or `$PAGERMIND_NLI_DIR`); at runtime nothing is downloaded, and if the model is missing every check is UNCONFIRMED and a warning is logged. Results and the promotion decision: [NLI_VERIFIER](docs/NLI_VERIFIER.md).
+
 ## Environment
 
 Defaults work without a file. To override, copy `.env.example` to `.env` and restart FastAPI. `HINDSIGHT_BASE_URL` defaults to http://127.0.0.1:8888, `HINDSIGHT_BANK_ID` to `pagermind-payment-service`, and `HINDSIGHT_API_KEY` is empty for local use. Keep secrets server-side. To rehearse from scratch, use a fresh demo bank ID and seed it. Use a dedicated synthetic instance only.

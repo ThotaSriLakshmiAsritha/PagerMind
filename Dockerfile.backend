@@ -7,5 +7,11 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY backend backend
 COPY eval eval
 
+# Optional NLI verifier (PAGERMIND_VERIFIER_MODE=nli): fetch the pinned model once
+# at build time; the container then runs fully offline. Skip with --build-arg FETCH_NLI=0.
+ARG FETCH_NLI=1
+ENV PAGERMIND_NLI_DIR=/app/.cache/nli
+RUN if [ "$FETCH_NLI" = "1" ]; then python -m backend.fetch_nli_model; fi
+
 EXPOSE 8000
 CMD ["sh", "-c", "python -m backend.seed_memory || true; exec uvicorn backend.app.main:app --host 0.0.0.0 --port 8000"]
