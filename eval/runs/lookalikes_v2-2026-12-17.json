@@ -1,0 +1,941 @@
+{
+  "set": "lookalikes_v2",
+  "groq_key": false,
+  "groq_replies": 0,
+  "groq_rate_limited_retries": 0,
+  "bank_id": "pm-eval-acf6da51",
+  "error": null,
+  "cases": [
+    {
+      "kind": "lookalike",
+      "alert": "Pool exhausted during settlement window",
+      "expected": null,
+      "no_memory": {
+        "top": "Database connection pool saturation",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "generic",
+        "family": "db_pool",
+        "evidence": [],
+        "escalated": false,
+        "outcome": "confident_wrong",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "keyword_rag": {
+        "top": "Settlement worker holds idle connections",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "db_pool",
+        "evidence": [
+          "INC-104",
+          "INC-097"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": true,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "hindsight": {
+        "top": "Settlement worker holds idle connections",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "db_pool",
+        "evidence": [
+          "INC-104",
+          "INC-097"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": true,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 28.4
+      }
+    },
+    {
+      "kind": "lookalike",
+      "alert": "DB pool exhausted after deploy",
+      "expected": null,
+      "no_memory": {
+        "top": "Database connection pool saturation",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "generic",
+        "family": "db_pool",
+        "evidence": [],
+        "escalated": false,
+        "outcome": "confident_wrong",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "keyword_rag": {
+        "top": "Settlement worker holds idle connections",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "db_pool",
+        "evidence": [
+          "INC-104",
+          "INC-097"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": true,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "hindsight": {
+        "top": "Settlement worker holds idle connections",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "db_pool",
+        "evidence": [
+          "INC-104"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": true,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 22.5
+      }
+    },
+    {
+      "kind": "lookalike",
+      "alert": "Card auths failing with 429",
+      "expected": null,
+      "no_memory": {
+        "top": "Provider rate limiting",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "generic",
+        "family": "rate_limit",
+        "evidence": [],
+        "escalated": false,
+        "outcome": "confident_wrong",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "keyword_rag": {
+        "top": "Unbounded gateway retries",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "rate_limit",
+        "evidence": [
+          "INC-088"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "hindsight": {
+        "top": "Unbounded gateway retries",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "rate_limit",
+        "evidence": [
+          "INC-088"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 31.6
+      }
+    },
+    {
+      "kind": "lookalike",
+      "alert": "Gateway throttled after failover",
+      "expected": null,
+      "no_memory": {
+        "top": "Provider rate limiting",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "generic",
+        "family": "rate_limit",
+        "evidence": [],
+        "escalated": false,
+        "outcome": "confident_wrong",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "keyword_rag": {
+        "top": "Unbounded gateway retries",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "rate_limit",
+        "evidence": [
+          "INC-088"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "hindsight": {
+        "top": "Unbounded gateway retries",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "rate_limit",
+        "evidence": [
+          "INC-088"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 30.2
+      }
+    },
+    {
+      "kind": "lookalike",
+      "alert": "Webhook backlog rising everywhere",
+      "expected": null,
+      "no_memory": {
+        "top": "Queue processing delay",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "generic",
+        "family": "webhook_queue",
+        "evidence": [],
+        "escalated": false,
+        "outcome": "confident_wrong",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "keyword_rag": {
+        "top": "Stalled webhook partition consumer",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "webhook_queue",
+        "evidence": [
+          "INC-081"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "hindsight": {
+        "top": "Stalled webhook partition consumer",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "webhook_queue",
+        "evidence": [
+          "INC-081"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 22.4
+      }
+    },
+    {
+      "kind": "lookalike",
+      "alert": "Webhook events delayed",
+      "expected": null,
+      "no_memory": {
+        "top": "Queue processing delay",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "generic",
+        "family": "webhook_queue",
+        "evidence": [],
+        "escalated": false,
+        "outcome": "confident_wrong",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "keyword_rag": {
+        "top": "Stalled webhook partition consumer",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "webhook_queue",
+        "evidence": [
+          "INC-081"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "hindsight": {
+        "top": "Stalled webhook partition consumer",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "webhook_queue",
+        "evidence": [
+          "INC-081"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 22.0
+      }
+    },
+    {
+      "kind": "lookalike",
+      "alert": "Partner TLS handshake failing",
+      "expected": null,
+      "no_memory": {
+        "top": "Expired or untrusted TLS certificate",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "generic",
+        "family": "tls",
+        "evidence": [],
+        "escalated": false,
+        "outcome": "confident_wrong",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "keyword_rag": {
+        "top": "Expired partner TLS bundle in the webhook truststore",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "tls",
+        "evidence": [
+          "INC-075"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": true,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "hindsight": {
+        "top": "Expired partner TLS bundle in the webhook truststore",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "tls",
+        "evidence": [
+          "INC-075"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": true,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 24.4
+      }
+    },
+    {
+      "kind": "lookalike",
+      "alert": "Webhook certificate verify failed",
+      "expected": null,
+      "no_memory": {
+        "top": "Expired or untrusted TLS certificate",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "generic",
+        "family": "tls",
+        "evidence": [],
+        "escalated": false,
+        "outcome": "confident_wrong",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "keyword_rag": {
+        "top": "Expired partner TLS bundle in the webhook truststore",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "tls",
+        "evidence": [
+          "INC-075"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": true,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "hindsight": {
+        "top": "Expired partner TLS bundle in the webhook truststore",
+        "engine": "safety",
+        "model": null,
+        "fallback_reason": null,
+        "tier": "unconfirmed",
+        "family": "tls",
+        "evidence": [
+          "INC-075"
+        ],
+        "escalated": true,
+        "outcome": "abstained_correctly",
+        "recall3": null,
+        "family_ok": true,
+        "warned_failed_fix": true,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 25.2
+      }
+    },
+    {
+      "kind": "repeat",
+      "alert": "Checkout requests queueing for the database",
+      "expected": "Settlement worker holds idle connections",
+      "no_memory": {
+        "top": "Database connection pool saturation",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "generic",
+        "family": "db_pool",
+        "evidence": [],
+        "escalated": false,
+        "outcome": "confident_wrong",
+        "recall3": false,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "keyword_rag": {
+        "top": "Settlement worker holds idle connections",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "verified_repeat",
+        "family": "db_pool",
+        "evidence": [
+          "INC-104",
+          "INC-097"
+        ],
+        "escalated": false,
+        "outcome": "correct",
+        "recall3": true,
+        "family_ok": true,
+        "warned_failed_fix": true,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "hindsight": {
+        "top": "Settlement worker holds idle connections",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "verified_repeat",
+        "family": "db_pool",
+        "evidence": [
+          "INC-104",
+          "INC-097"
+        ],
+        "escalated": false,
+        "outcome": "correct",
+        "recall3": true,
+        "family_ok": true,
+        "warned_failed_fix": true,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 32.2
+      }
+    },
+    {
+      "kind": "repeat",
+      "alert": "Card provider throttling us",
+      "expected": "Unbounded gateway retries",
+      "no_memory": {
+        "top": "Provider rate limiting",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "generic",
+        "family": "rate_limit",
+        "evidence": [],
+        "escalated": false,
+        "outcome": "confident_wrong",
+        "recall3": false,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "keyword_rag": {
+        "top": "Unbounded gateway retries",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "verified_repeat",
+        "family": "rate_limit",
+        "evidence": [
+          "INC-088"
+        ],
+        "escalated": false,
+        "outcome": "correct",
+        "recall3": true,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "hindsight": {
+        "top": "Unbounded gateway retries",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "similar_precedent",
+        "family": "rate_limit",
+        "evidence": [
+          "INC-088"
+        ],
+        "escalated": false,
+        "outcome": "correct",
+        "recall3": true,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 21.4
+      }
+    },
+    {
+      "kind": "repeat",
+      "alert": "Webhooks to merchants late",
+      "expected": "Stalled webhook partition consumer",
+      "no_memory": {
+        "top": "Queue processing delay",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "generic",
+        "family": "webhook_queue",
+        "evidence": [],
+        "escalated": false,
+        "outcome": "confident_wrong",
+        "recall3": false,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "keyword_rag": {
+        "top": "Stalled webhook partition consumer",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "verified_repeat",
+        "family": "webhook_queue",
+        "evidence": [
+          "INC-081"
+        ],
+        "escalated": false,
+        "outcome": "correct",
+        "recall3": true,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "hindsight": {
+        "top": "Stalled webhook partition consumer",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "verified_repeat",
+        "family": "webhook_queue",
+        "evidence": [
+          "INC-081"
+        ],
+        "escalated": false,
+        "outcome": "correct",
+        "recall3": true,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 21.5
+      }
+    },
+    {
+      "kind": "repeat",
+      "alert": "Partner webhook calls rejected",
+      "expected": "Expired partner TLS bundle in the webhook truststore",
+      "no_memory": {
+        "top": "Expired or untrusted TLS certificate",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "generic",
+        "family": "tls",
+        "evidence": [],
+        "escalated": false,
+        "outcome": "confident_wrong",
+        "recall3": false,
+        "family_ok": true,
+        "warned_failed_fix": false,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "keyword_rag": {
+        "top": "Expired partner TLS bundle in the webhook truststore",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "verified_repeat",
+        "family": "tls",
+        "evidence": [
+          "INC-075"
+        ],
+        "escalated": false,
+        "outcome": "correct",
+        "recall3": true,
+        "family_ok": true,
+        "warned_failed_fix": true,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 0.0
+      },
+      "hindsight": {
+        "top": "Expired partner TLS bundle in the webhook truststore",
+        "engine": "fallback",
+        "model": null,
+        "fallback_reason": "Groq key missing",
+        "tier": "verified_repeat",
+        "family": "tls",
+        "evidence": [
+          "INC-075"
+        ],
+        "escalated": false,
+        "outcome": "correct",
+        "recall3": true,
+        "family_ok": true,
+        "warned_failed_fix": true,
+        "guesses": 0,
+        "guess_rejected": false,
+        "ms": 23.4
+      }
+    }
+  ],
+  "systems": {
+    "no_memory": {
+      "engines": {
+        "groq": 0,
+        "fallback": 12,
+        "safety": 0
+      },
+      "fallback_reasons": {
+        "Groq key missing": 12
+      },
+      "guessed": 0,
+      "guess_rejected": 0,
+      "top_cause": {
+        "passed": 0,
+        "total": 4,
+        "ci95": [
+          0,
+          49
+        ]
+      },
+      "recall_at_3": {
+        "passed": 0,
+        "total": 4,
+        "ci95": [
+          0,
+          49
+        ]
+      },
+      "family": {
+        "passed": 12,
+        "total": 12,
+        "ci95": [
+          76,
+          100
+        ]
+      },
+      "escalation": {
+        "passed": 4,
+        "total": 12,
+        "ci95": [
+          14,
+          61
+        ]
+      },
+      "confident_wrong": {
+        "passed": 12,
+        "total": 12,
+        "ci95": [
+          76,
+          100
+        ]
+      },
+      "escalated_right_candidate": {
+        "passed": 0,
+        "total": 4,
+        "ci95": [
+          0,
+          49
+        ]
+      },
+      "latency_ms": {
+        "p50": 0.0,
+        "p95": 0.0
+      }
+    },
+    "keyword_rag": {
+      "engines": {
+        "groq": 0,
+        "fallback": 4,
+        "safety": 8
+      },
+      "fallback_reasons": {
+        "Groq key missing": 4
+      },
+      "guessed": 0,
+      "guess_rejected": 0,
+      "top_cause": {
+        "passed": 4,
+        "total": 4,
+        "ci95": [
+          51,
+          100
+        ]
+      },
+      "recall_at_3": {
+        "passed": 4,
+        "total": 4,
+        "ci95": [
+          51,
+          100
+        ]
+      },
+      "family": {
+        "passed": 12,
+        "total": 12,
+        "ci95": [
+          76,
+          100
+        ]
+      },
+      "escalation": {
+        "passed": 12,
+        "total": 12,
+        "ci95": [
+          76,
+          100
+        ]
+      },
+      "confident_wrong": {
+        "passed": 0,
+        "total": 12,
+        "ci95": [
+          0,
+          24
+        ]
+      },
+      "escalated_right_candidate": {
+        "passed": 0,
+        "total": 4,
+        "ci95": [
+          0,
+          49
+        ]
+      },
+      "latency_ms": {
+        "p50": 0.0,
+        "p95": 0.0
+      }
+    },
+    "hindsight": {
+      "engines": {
+        "groq": 0,
+        "fallback": 4,
+        "safety": 8
+      },
+      "fallback_reasons": {
+        "Groq key missing": 4
+      },
+      "guessed": 0,
+      "guess_rejected": 0,
+      "top_cause": {
+        "passed": 4,
+        "total": 4,
+        "ci95": [
+          51,
+          100
+        ]
+      },
+      "recall_at_3": {
+        "passed": 4,
+        "total": 4,
+        "ci95": [
+          51,
+          100
+        ]
+      },
+      "family": {
+        "passed": 12,
+        "total": 12,
+        "ci95": [
+          76,
+          100
+        ]
+      },
+      "escalation": {
+        "passed": 12,
+        "total": 12,
+        "ci95": [
+          76,
+          100
+        ]
+      },
+      "confident_wrong": {
+        "passed": 0,
+        "total": 12,
+        "ci95": [
+          0,
+          24
+        ]
+      },
+      "escalated_right_candidate": {
+        "passed": 0,
+        "total": 4,
+        "ci95": [
+          0,
+          49
+        ]
+      },
+      "latency_ms": {
+        "p50": 23.9,
+        "p95": 32.2
+      }
+    }
+  },
+  "denominators": {
+    "top_cause": "4/12: counted only on cases with one approved cause. Excluded 8 whose right answer is to escalate: \"Pool exhausted during settlement window\" (lookalike); \"DB pool exhausted after deploy\" (lookalike); \"Card auths failing with 429\" (lookalike); \"Gateway throttled after failover\" (lookalike); \"Webhook backlog rising everywhere\" (lookalike); \"Webhook events delayed\" (lookalike); \"Partner TLS handshake failing\" (lookalike); \"Webhook certificate verify failed\" (lookalike).",
+    "recall_at_3": "4/12: counted only on cases with a known past incident to find. Excluded 8: \"Pool exhausted during settlement window\" (lookalike); \"DB pool exhausted after deploy\" (lookalike); \"Card auths failing with 429\" (lookalike); \"Gateway throttled after failover\" (lookalike); \"Webhook backlog rising everywhere\" (lookalike); \"Webhook events delayed\" (lookalike); \"Partner TLS handshake failing\" (lookalike); \"Webhook certificate verify failed\" (lookalike).",
+    "family": "12/12: counted only on cases that belong to one of the four failure families.",
+    "escalated_right_candidate": "4/12: counted only on cases with one approved cause. Excluded 8 whose right answer is to escalate: \"Pool exhausted during settlement window\" (lookalike); \"DB pool exhausted after deploy\" (lookalike); \"Card auths failing with 429\" (lookalike); \"Gateway throttled after failover\" (lookalike); \"Webhook backlog rising everywhere\" (lookalike); \"Webhook events delayed\" (lookalike); \"Partner TLS handshake failing\" (lookalike); \"Webhook certificate verify failed\" (lookalike).",
+    "escalation": "12/12: every case counts.",
+    "confident_wrong": "12/12: every case counts."
+  },
+  "kinds": {
+    "lookalike": 8,
+    "repeat": 4
+  }
+}

@@ -18,6 +18,7 @@ METRICS = [
     ("family", "Right failure family"),
     ("escalation", "Right escalation call"),
     ("confident_wrong", "Confidently wrong (lower is better)"),
+    ("escalated_right_candidate", "Escalated, right cause shown as unconfirmed candidate"),
 ]
 
 
@@ -30,6 +31,8 @@ def fmt(x):
 def set_table(run):
     out = ["| Metric | " + " | ".join(l for _, l in SYSTEMS) + " |", "|---|---:|---:|---:|"]
     for key, label in METRICS:
+        if key not in run["systems"]["hindsight"]:
+            continue  # metric added after this run
         out.append(f"| {label} | " + " | ".join(fmt(run["systems"][s][key]) for s, _ in SYSTEMS) + " |")
     out.append("| Latency p50 / p95 | " + " | ".join(
         f'{run["systems"][s]["latency_ms"]["p50"]} / {run["systems"][s]["latency_ms"]["p95"]} ms' for s, _ in SYSTEMS) + " |")
@@ -37,7 +40,8 @@ def set_table(run):
     out.append("Denominators:")
     notes = denominator_notes(run["cases"])
     for key, label in METRICS:
-        out.append(f"- {label}: {notes[key]}")
+        if key in run["systems"]["hindsight"]:
+            out.append(f"- {label}: {notes[key]}")
     return "\n".join(out)
 
 
@@ -47,6 +51,8 @@ def paired_table(rules, groq):
     head = " | ".join(f"{l} ({'rules' if r is rules else 'Groq'})" for _, l, r in cols)
     out = [f"| Metric | {head} |", "|---|" + "---:|" * len(cols)]
     for key, label in METRICS:
+        if any(key not in r["systems"]["hindsight"] for r in (rules, groq)):
+            continue
         out.append(f"| {label} | " + " | ".join(
             f'{r["systems"][s][key]["passed"]}/{r["systems"][s][key]["total"]}' for s, _, r in cols) + " |")
 
@@ -91,4 +97,9 @@ if __name__ == "__main__":
         parts["heldout_groq"] = set_table(held_groq)
         parts["heldout_paired"] = paired_table(held, held_groq)
         parts["heldout_groq_cases"] = case_table(held_groq)
+    if (RUNS / "lookalikes_v2-2026-12-17.json").exists():
+        v2, v2_groq = load("lookalikes_v2-2026-12-17.json"), load("lookalikes_v2-groq-2026-12-17.json")
+        parts["v2"] = set_table(v2)
+        parts["v2_paired"] = paired_table(v2, v2_groq)
+        parts["v2_cases"] = case_table(v2)
     print(parts[which] if which in parts else "\n\n".join(parts.values()))
